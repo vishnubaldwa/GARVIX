@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../domain/models/auth_user.dart';
+import '../../../../domain/models/crm_models.dart';
 import '../../../core/theme/apple_theme.dart';
 import '../../../core/widgets/apple_card.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -192,6 +193,194 @@ class _BillingScreenState extends State<BillingScreen> {
     );
   }
 
+  Future<void> _showConvertProformaSheet(InvoiceItem inv) async {
+    DateTime selectedDate = DateTime.now();
+    bool converting = false;
+
+    String isoDate(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            16,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppleColors.border,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Convert to Tax Invoice',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${inv.invoiceNumber} • ${inv.customerName}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppleColors.inkSecondary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppleColors.canvas,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppleColors.border),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Invoice Total',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppleColors.inkSecondary,
+                          ),
+                        ),
+                        Text(
+                          formatInr(inv.totalAmount),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Advance Already Paid',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppleColors.inkSecondary,
+                          ),
+                        ),
+                        Text(
+                          formatInr(inv.amountPaid),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppleColors.green,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: AppleColors.border),
+                ),
+                tileColor: AppleColors.canvas,
+                title: const Text(
+                  'Tax Invoice Issue Date',
+                  style: TextStyle(fontSize: 11.5, color: AppleColors.inkMuted),
+                ),
+                subtitle: Text(
+                  formatShortDate(selectedDate),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                trailing: const Icon(Icons.calendar_today_rounded, size: 18),
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: ctx,
+                    initialDate: selectedDate,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2035),
+                  );
+                  if (picked != null) {
+                    setModalState(() => selectedDate = picked);
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Assigns the next sequential Tax Invoice number (GARVIX/26-27/XXX). All advance payments & portal link carry over automatically.',
+                style: TextStyle(fontSize: 11.5, color: AppleColors.inkMuted),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: converting
+                    ? null
+                    : () async {
+                        setModalState(() => converting = true);
+                        try {
+                          final newNo = await widget.viewModel
+                              .convertProformaToTaxInvoice(
+                            invoiceId: inv.id,
+                            invoiceDate: isoDate(selectedDate),
+                          );
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Converted to Tax Invoice $newNo!',
+                                ),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          setModalState(() => converting = false);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(e.toString())),
+                            );
+                          }
+                        }
+                      },
+                child: converting
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Convert to Official Tax Invoice'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildInvoices() {
     if (!widget.user.canManageInvoices && !widget.user.canViewFinances) {
       return const AppleEmptyState(
@@ -230,6 +419,7 @@ class _BillingScreenState extends State<BillingScreen> {
       itemBuilder: (context, index) {
         final inv = items[index];
         final isPaid = inv.paymentStatus.toUpperCase() == 'PAID';
+        final isProforma = inv.type.toUpperCase() == 'PROFORMA_INVOICE';
         return AppleCard(
           padding: const EdgeInsets.all(15),
           onTap: () => _openPortalUrl(inv.portalUrl),
@@ -247,6 +437,15 @@ class _BillingScreenState extends State<BillingScreen> {
                       ),
                     ),
                   ),
+                  AppleBadge(
+                    label: isProforma ? 'PROFORMA' : 'TAX',
+                    background: isProforma
+                        ? AppleColors.amberSoft
+                        : AppleColors.blueSoft,
+                    foreground:
+                        isProforma ? AppleColors.amber : AppleColors.blue,
+                  ),
+                  const SizedBox(width: 6),
                   AppleBadge(
                     label: inv.paymentStatus,
                     background:
@@ -312,6 +511,19 @@ class _BillingScreenState extends State<BillingScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  if (isProforma && widget.user.canManageInvoices)
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppleColors.amber,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 9,
+                        ),
+                      ),
+                      onPressed: () => _showConvertProformaSheet(inv),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+                      label: const Text('Convert to Tax'),
+                    ),
                   if (!isPaid && widget.user.canManageInvoices)
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
@@ -336,10 +548,11 @@ class _BillingScreenState extends State<BillingScreen> {
                   ),
                   FilledButton.tonalIcon(
                     onPressed: () {
+                      final docType = isProforma ? 'Proforma Invoice' : 'Tax Invoice';
                       SharePlus.instance.share(
                         ShareParams(
                           text:
-                              'GARVIX Tax Invoice ${inv.invoiceNumber} — ${formatInr(inv.totalAmount)}\nView & Pay via UPI: ${inv.portalUrl}',
+                              'GARVIX $docType ${inv.invoiceNumber} — ${formatInr(inv.totalAmount)}\nView & Pay via UPI: ${inv.portalUrl}',
                         ),
                       );
                     },

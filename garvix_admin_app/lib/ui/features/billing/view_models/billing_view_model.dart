@@ -149,6 +149,25 @@ class BillingViewModel extends ChangeNotifier {
     }
   }
 
+  Future<String> convertProformaToTaxInvoice({
+    required String invoiceId,
+    String? invoiceDate,
+  }) async {
+    _isMutating = true;
+    notifyListeners();
+    try {
+      final newNumber = await _crmRepository.convertProformaToTaxInvoice(
+        invoiceId: invoiceId,
+        invoiceDate: invoiceDate,
+      );
+      await loadAll();
+      return newNumber;
+    } finally {
+      _isMutating = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> createInvoice({
     required String customerId,
     required String invoiceType,

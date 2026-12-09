@@ -19,8 +19,9 @@ export async function GET(request: Request) {
     const type = searchParams.get("type") || "gstr1";
     const month = searchParams.get("month") || "all";
 
-    // Fetch invoices and purchases
+    // Fetch ONLY GST Tax Invoices (exclude unconverted Proforma Invoices per Indian GST rules)
     const invoices = await prisma.invoice.findMany({
+      where: { invoiceType: "TAX_INVOICE" },
       include: {
         customer: true,
         items: true,

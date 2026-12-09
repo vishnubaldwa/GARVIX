@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { formatINR } from "@/lib/gst";
 import { getSession } from "@/lib/auth";
-import { isFullAdminRole } from "@/lib/permissions";
+import { hasPermission, isFullAdminRole } from "@/lib/permissions";
 import { getCompanySettings } from "@/lib/settings";
 import Link from "next/link";
 import { PlusCircle, ExternalLink } from "lucide-react";
@@ -9,6 +9,7 @@ import { CopyPortalLinkButton } from "@/components/admin/CopyPortalLinkButton";
 import { RecordPaymentModal } from "@/components/admin/RecordPaymentModal";
 import { WhatsAppShareButton } from "@/components/admin/WhatsAppShareButton";
 import { SuperAdminDeleteButton } from "@/components/admin/SuperAdminDeleteButton";
+import { ConvertProformaButton } from "@/components/admin/ConvertProformaButton";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,9 @@ export default async function AdminInvoicesPage() {
     }),
   ]);
   const isSuperAdmin = isFullAdminRole(session?.role);
+  const canManageInvoices =
+    isSuperAdmin ||
+    (session?.role ? await hasPermission(session.role, "CAN_MANAGE_INVOICES") : false);
 
   return (
     <div className="space-y-6">
@@ -65,7 +69,16 @@ export default async function AdminInvoicesPage() {
               {invoices.map((inv) => (
                 <tr key={inv.id} className="hover:bg-slate-50 transition">
                   <td className="py-3.5 px-4 font-bold text-blue-600 whitespace-nowrap">
-                    {inv.invoiceNumber}
+                    <div>{inv.invoiceNumber}</div>
+                    <span
+                      className={`mt-1 inline-block rounded px-1.5 py-0.5 font-sans text-[9.5px] font-bold uppercase ${
+                        inv.invoiceType === "PROFORMA_INVOICE"
+                          ? "bg-amber-50 text-amber-800 border border-amber-200"
+                          : "bg-blue-50 text-blue-700 border border-blue-200"
+                      }`}
+                    >
+                      {inv.invoiceType === "PROFORMA_INVOICE" ? "Proforma (PI)" : "Tax Invoice"}
+                    </span>
                   </td>
 
                   <td className="py-3.5 px-4 font-sans">
@@ -119,6 +132,16 @@ export default async function AdminInvoicesPage() {
 
                   <td className="py-3.5 px-4 text-right font-sans whitespace-nowrap">
                     <div className="inline-flex items-center justify-end gap-1.5">
+                      {inv.invoiceType === "PROFORMA_INVOICE" && canManageInvoices && (
+                        <ConvertProformaButton
+                          invoiceId={inv.id}
+                          invoiceNumber={inv.invoiceNumber}
+                          customerName={inv.customer.companyName}
+                          totalAmountFormatted={formatINR(inv.totalAmount)}
+                          amountPaidFormatted={formatINR(inv.amountPaid)}
+                        />
+                      )}
+
                       <WhatsAppShareButton
                         phone={inv.customer.phone}
                         clientName={inv.customer.companyName}

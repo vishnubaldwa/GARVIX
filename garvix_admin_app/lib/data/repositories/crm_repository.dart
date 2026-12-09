@@ -136,4 +136,19 @@ class CrmRepository {
       body: {'quotationId': quotationId},
     );
   }
+
+  Future<String> convertProformaToTaxInvoice({
+    required String invoiceId,
+    String? invoiceDate,
+  }) async {
+    final data = await _apiClient.post(
+      '/api/admin/invoices/convert',
+      body: {
+        'invoiceId': invoiceId,
+        'invoiceDate': ?invoiceDate,
+      },
+    );
+    final inv = data['invoice'] as Map<String, dynamic>?;
+    return (inv?['invoiceNumber'] ?? 'Tax Invoice').toString();
+  }
 }
