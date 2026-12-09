@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { formatINR, numberToWords } from "@/lib/gst";
 import { notFound } from "next/navigation";
-import { Printer, QrCode, ShieldCheck, CheckCircle2, Landmark } from "lucide-react";
+import { QrCode, Landmark } from "lucide-react";
 import { GarvixLogoMark } from "@/components/brand/GarvixLogo";
 import { buildUpiUri, generateUpiQrCodeDataUrl } from "@/lib/upi";
 import { getCompanySettings } from "@/lib/settings";
@@ -44,8 +44,8 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
   const isProforma = invoice.invoiceType === "PROFORMA_INVOICE";
 
   return (
-    <div className="min-h-screen bg-[#07090e] py-10 px-4 sm:px-6 lg:px-8 text-slate-100">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <div className="min-h-screen bg-[#07090e] py-10 px-4 sm:px-6 lg:px-8 text-slate-100 print:min-h-0 print:bg-white print:p-0 print:text-slate-900">
+      <div className="max-w-4xl mx-auto space-y-6 print:max-w-none print:space-y-0">
         {/* Top Action Bar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-xl border border-cyan-500/30 bg-[#0d1424] p-4 no-print">
           <div>
@@ -69,80 +69,102 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
         </div>
 
         {/* Invoice Printable Sheet */}
-        <div className="rounded-2xl border border-slate-800 bg-[#0b101c] p-8 md:p-12 shadow-2xl text-slate-200">
+        <div className="rounded-2xl border border-slate-800 bg-[#0b101c] p-8 md:p-12 shadow-2xl text-slate-200 print:rounded-none print:border-0 print:bg-white print:p-2 print:shadow-none print:text-slate-900">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-slate-800 pb-8">
-            <div className="space-y-1">
+          <div className="flex flex-col sm:flex-row print:flex-row justify-between items-start gap-6 print:gap-4 border-b border-slate-800 print:border-slate-300 pb-8 print:pb-3">
+            <div className="space-y-1 print:space-y-0.5 max-w-[65%]">
               <div className="flex items-center gap-2">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#16171a] border border-[#d8b56c]/40">
-                  <GarvixLogoMark className="h-5 w-5" />
+                <div className="flex h-9 w-9 print:h-8 print:w-8 items-center justify-center rounded-lg bg-[#16171a] border border-[#d8b56c]/40 shrink-0">
+                  <GarvixLogoMark className="h-5 w-5 print:h-4 print:w-4" />
                 </div>
-                <span className="text-2xl font-black tracking-widest text-white">
+                <span className="text-2xl print:text-xl font-black tracking-widest text-white print:text-slate-900">
                   {company.name.split(" ")[0] || "GARVIX"}
                 </span>
               </div>
-              <p className="text-xs text-cyan-400 font-semibold mt-1">{company.name}</p>
-              <p className="text-xs text-slate-400">{company.address}</p>
-              <p className="text-xs text-slate-400">
-                Email: {company.email} • Phone: {company.phone}
+              <p className="text-xs print:text-[11px] text-cyan-400 print:text-blue-700 font-semibold mt-1">
+                {company.name}
               </p>
-              <p className="text-xs text-slate-400 font-mono">
-                GSTIN: {company.gstin} • State: {company.state} ({company.stateCode})
+              <p className="text-xs print:text-[10px] text-slate-400 print:text-slate-600 leading-snug">
+                {company.address}
+              </p>
+              <p className="text-xs print:text-[10px] text-slate-400 print:text-slate-600">
+                Email: {company.email} &bull; Phone: {company.phone}
+              </p>
+              <p className="text-xs print:text-[10px] text-slate-400 print:text-slate-800 font-mono font-medium">
+                GSTIN: {company.gstin} &bull; State: {company.state} ({company.stateCode})
               </p>
             </div>
 
-            <div className="text-right sm:text-right space-y-1">
-              <span className="inline-block rounded-md border border-cyan-500/40 bg-cyan-950/40 px-3 py-1 text-xs font-mono font-bold text-cyan-300">
+            <div className="text-left sm:text-right print:text-right space-y-1 print:space-y-0.5 shrink-0">
+              <span className="inline-block rounded-md border border-cyan-500/40 bg-cyan-950/40 print:border-blue-600 print:bg-blue-50 px-3 py-1 print:px-2.5 print:py-0.5 text-xs print:text-[11px] font-mono font-bold text-cyan-300 print:text-blue-800">
                 {isProforma ? "PROFORMA INVOICE" : "TAX INVOICE"}
               </span>
-              <p className="text-sm font-bold text-white mt-2 font-mono">{invoice.invoiceNumber}</p>
-              <p className="text-xs text-slate-400">Date: {new Date(invoice.invoiceDate).toLocaleDateString("en-IN")}</p>
+              <p className="text-sm print:text-xs font-bold text-white print:text-slate-900 mt-2 print:mt-1 font-mono">
+                {invoice.invoiceNumber}
+              </p>
+              <p className="text-xs print:text-[10.5px] text-slate-400 print:text-slate-700">
+                Date: {new Date(invoice.invoiceDate).toLocaleDateString("en-IN")}
+              </p>
               {invoice.dueDate && (
-                <p className="text-xs text-slate-400">Due Date: {new Date(invoice.dueDate).toLocaleDateString("en-IN")}</p>
+                <p className="text-xs print:text-[10.5px] text-slate-400 print:text-slate-700">
+                  Due Date: {new Date(invoice.dueDate).toLocaleDateString("en-IN")}
+                </p>
               )}
             </div>
           </div>
 
           {/* Bill To & Dispatch Details */}
-          <div className="my-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-slate-800/80 bg-[#070b14] p-5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Billed To (Buyer):</span>
-              <h3 className="text-base font-bold text-white mt-1">{invoice.customer.companyName}</h3>
+          <div className="my-8 print:my-3 grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-4 print:gap-3 print-avoid-break">
+            <div className="rounded-xl border border-slate-800/80 bg-[#070b14] p-5 print:rounded-lg print:border-slate-300 print:bg-slate-50 print:p-3">
+              <span className="text-[10px] print:text-[9px] font-bold uppercase tracking-wider text-slate-500 print:text-slate-500">
+                Billed To (Buyer):
+              </span>
+              <h3 className="text-base print:text-xs font-bold text-white print:text-slate-900 mt-1 print:mt-0.5">
+                {invoice.customer.companyName}
+              </h3>
               {invoice.customer.contactPerson && (
-                <p className="text-xs text-slate-300 mt-0.5">Attn: {invoice.customer.contactPerson}</p>
+                <p className="text-xs print:text-[10px] text-slate-300 print:text-slate-700 mt-0.5">
+                  Attn: {invoice.customer.contactPerson}
+                </p>
               )}
-              <p className="text-xs text-slate-400 mt-1">{invoice.customer.billingAddress || "Office address"}</p>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs print:text-[10px] text-slate-400 print:text-slate-600 mt-1 print:mt-0.5 leading-snug">
+                {invoice.customer.billingAddress || "Office address"}
+              </p>
+              <p className="text-xs print:text-[10px] text-slate-400 print:text-slate-700">
                 State: {invoice.customer.state} ({invoice.customer.stateCode})
               </p>
               {invoice.customer.gstin && (
-                <p className="text-xs text-cyan-400 font-mono mt-0.5 font-bold">GSTIN: {invoice.customer.gstin}</p>
+                <p className="text-xs print:text-[10px] text-cyan-400 print:text-blue-800 font-mono mt-0.5 font-bold">
+                  GSTIN: {invoice.customer.gstin}
+                </p>
               )}
             </div>
 
-            <div className="rounded-xl border border-slate-800/80 bg-[#070b14] p-5 space-y-1.5 text-xs">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Transportation / E-Way Bill:</span>
+            <div className="rounded-xl border border-slate-800/80 bg-[#070b14] p-5 print:rounded-lg print:border-slate-300 print:bg-slate-50 print:p-3 space-y-1.5 print:space-y-0.5 text-xs print:text-[10px]">
+              <span className="text-[10px] print:text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                Transportation / E-Way Bill:
+              </span>
               {invoice.ewayBillNo ? (
                 <>
                   <div className="flex justify-between font-mono">
-                    <span className="text-slate-400">E-Way Bill No:</span>
-                    <span className="text-cyan-400 font-bold">{invoice.ewayBillNo}</span>
+                    <span className="text-slate-400 print:text-slate-600">E-Way Bill No:</span>
+                    <span className="text-cyan-400 print:text-blue-800 font-bold">{invoice.ewayBillNo}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Transporter:</span>
-                    <span className="text-white">{invoice.transporterName || "N/A"}</span>
+                    <span className="text-slate-400 print:text-slate-600">Transporter:</span>
+                    <span className="text-white print:text-slate-900">{invoice.transporterName || "N/A"}</span>
                   </div>
                   <div className="flex justify-between font-mono">
-                    <span className="text-slate-400">Vehicle No:</span>
-                    <span className="text-white">{invoice.vehicleNo || "N/A"}</span>
+                    <span className="text-slate-400 print:text-slate-600">Vehicle No:</span>
+                    <span className="text-white print:text-slate-900">{invoice.vehicleNo || "N/A"}</span>
                   </div>
                   <div className="flex justify-between font-mono">
-                    <span className="text-slate-400">LR / Doc No:</span>
-                    <span className="text-white">{invoice.lrNo || "N/A"}</span>
+                    <span className="text-slate-400 print:text-slate-600">LR / Doc No:</span>
+                    <span className="text-white print:text-slate-900">{invoice.lrNo || "N/A"}</span>
                   </div>
                 </>
               ) : (
-                <p className="text-slate-400 italic text-xs mt-2">
+                <p className="text-slate-400 print:text-slate-600 italic text-xs print:text-[10px] mt-2 print:mt-1 leading-snug">
                   Standard dispatch / Local supply (E-Way bill not required under ₹50k or services).
                 </p>
               )}
@@ -150,36 +172,50 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
           </div>
 
           {/* Line Items Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-700 bg-slate-900/50 text-slate-400 font-semibold uppercase">
+          <div className="overflow-x-auto print:overflow-visible">
+            <table className="w-full text-left text-xs print:text-[10.5px] border-collapse">
+              <thead className="border-b border-slate-700 bg-slate-900/50 text-slate-400 print:border-slate-400 print:bg-slate-100 print:text-slate-800 font-semibold uppercase">
                 <tr>
-                  <th className="py-3 px-3">#</th>
-                  <th className="py-3 px-3">Item & Description</th>
-                  <th className="py-3 px-3">HSN/SAC</th>
-                  <th className="py-3 px-3 text-right">Qty</th>
-                  <th className="py-3 px-3 text-right">Rate</th>
-                  <th className="py-3 px-3 text-right">Tax</th>
-                  <th className="py-3 px-3 text-right">Total (₹)</th>
+                  <th className="py-3 px-3 print:py-1.5 print:px-2">#</th>
+                  <th className="py-3 px-3 print:py-1.5 print:px-2">Item &amp; Description</th>
+                  <th className="py-3 px-3 print:py-1.5 print:px-2">HSN/SAC</th>
+                  <th className="py-3 px-3 print:py-1.5 print:px-2 text-right">Qty</th>
+                  <th className="py-3 px-3 print:py-1.5 print:px-2 text-right">Rate</th>
+                  <th className="py-3 px-3 print:py-1.5 print:px-2 text-right">Tax</th>
+                  <th className="py-3 px-3 print:py-1.5 print:px-2 text-right">Total (₹)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800 font-mono">
+              <tbody className="divide-y divide-slate-800 print:divide-slate-200 font-mono">
                 {invoice.items.map((item, index) => (
-                  <tr key={item.id} className="hover:bg-slate-900/30">
-                    <td className="py-3 px-3 text-slate-500">{index + 1}</td>
-                    <td className="py-3 px-3 font-sans">
-                      <div className="font-medium text-slate-200">{item.description}</div>
+                  <tr key={item.id} className="hover:bg-slate-900/30 print-avoid-break">
+                    <td className="py-3 px-3 print:py-1.5 print:px-2 text-slate-500 print:text-slate-600">
+                      {index + 1}
+                    </td>
+                    <td className="py-3 px-3 print:py-1.5 print:px-2 font-sans">
+                      <div className="font-medium text-slate-200 print:text-slate-900">
+                        {item.description}
+                      </div>
                       {item.serialNumbersList && (
-                        <div className="text-[10px] text-cyan-400/80 font-mono mt-0.5">
+                        <div className="text-[10px] print:text-[9px] text-cyan-400/80 print:text-slate-600 font-mono mt-0.5">
                           Serials: {item.serialNumbersList}
                         </div>
                       )}
                     </td>
-                    <td className="py-3 px-3 text-slate-400">{item.hsnCode}</td>
-                    <td className="py-3 px-3 text-right text-slate-300">{item.quantity}</td>
-                    <td className="py-3 px-3 text-right text-slate-300">{formatINR(item.unitPrice)}</td>
-                    <td className="py-3 px-3 text-right text-slate-400">{formatINR(item.taxAmount)}</td>
-                    <td className="py-3 px-3 text-right font-bold text-white">{formatINR(item.totalAmount)}</td>
+                    <td className="py-3 px-3 print:py-1.5 print:px-2 text-slate-400 print:text-slate-700">
+                      {item.hsnCode}
+                    </td>
+                    <td className="py-3 px-3 print:py-1.5 print:px-2 text-right text-slate-300 print:text-slate-800">
+                      {item.quantity}
+                    </td>
+                    <td className="py-3 px-3 print:py-1.5 print:px-2 text-right text-slate-300 print:text-slate-800">
+                      {formatINR(item.unitPrice)}
+                    </td>
+                    <td className="py-3 px-3 print:py-1.5 print:px-2 text-right text-slate-400 print:text-slate-700">
+                      {formatINR(item.taxAmount)}
+                    </td>
+                    <td className="py-3 px-3 print:py-1.5 print:px-2 text-right font-bold text-white print:text-slate-900">
+                      {formatINR(item.totalAmount)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -187,117 +223,143 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
           </div>
 
           {/* Totals & UPI QR Code Section */}
-          <div className="mt-8 pt-6 border-t border-slate-800 grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-            {/* UPI QR Column */}
-            <div className="md:col-span-6 rounded-xl border border-cyan-500/30 bg-[#070b14] p-5">
-              <div className="flex items-center gap-2 text-cyan-400 text-xs font-bold uppercase mb-3">
-                <QrCode className="h-4 w-4" />
+          <div className="mt-8 pt-6 print:mt-3 print:pt-3 border-t border-slate-800 print:border-slate-300 grid grid-cols-1 md:grid-cols-12 print:grid-cols-12 gap-8 print:gap-4 items-start print-avoid-break">
+            {/* UPI QR & Bank Column */}
+            <div className="md:col-span-6 print:col-span-7 rounded-xl border border-cyan-500/30 bg-[#070b14] p-5 print:rounded-lg print:border-slate-300 print:bg-slate-50 print:p-3">
+              <div className="flex items-center gap-2 text-cyan-400 print:text-blue-800 text-xs print:text-[10px] font-bold uppercase mb-3 print:mb-2">
+                <QrCode className="h-4 w-4 print:h-3.5 print:w-3.5 shrink-0" />
                 <span>Instant UPI Payment QR Code</span>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-center gap-5">
+              <div className="flex flex-col sm:flex-row print:flex-row items-center print:items-start gap-5 print:gap-3">
                 {qrDataUrl && (
-                  <div className="bg-white p-2.5 rounded-xl shadow-lg shrink-0">
+                  <div className="bg-white p-2.5 print:p-1.5 rounded-xl print:rounded-lg shadow-lg print:shadow-none print:border print:border-slate-200 shrink-0">
                     <img
                       src={qrDataUrl}
                       alt="UPI Payment QR Code"
-                      className="w-32 h-32 object-contain"
+                      className="w-32 h-32 print:w-24 print:h-24 object-contain"
                     />
                   </div>
                 )}
-                <div className="text-xs space-y-1.5 text-slate-300">
-                  <p className="text-slate-400 font-mono text-[11px]">UPI VPA: <span className="text-cyan-400 font-bold">{liveUpiId}</span></p>
-                  <p className="text-slate-400 font-mono text-[11px]">Payee: <span className="text-white">{livePayeeName}</span></p>
-                  <p className="text-slate-400 font-mono text-[11px]">Amount: <span className="text-emerald-400 font-bold">{formatINR(invoice.balanceDue)}</span></p>
-                  <p className="text-[10px] text-slate-400 leading-relaxed pt-1">
+                <div className="text-xs print:text-[10px] space-y-1.5 print:space-y-0.5 text-slate-300 print:text-slate-800 min-w-0 flex-1">
+                  <p className="text-slate-400 print:text-slate-600 font-mono text-[11px] print:text-[10px] break-all">
+                    UPI VPA:{" "}
+                    <span className="text-cyan-400 print:text-blue-800 font-bold break-all">
+                      {liveUpiId}
+                    </span>
+                  </p>
+                  <p className="text-slate-400 print:text-slate-600 font-mono text-[11px] print:text-[10px] leading-snug">
+                    Payee: <span className="text-white print:text-slate-900 font-semibold">{livePayeeName}</span>
+                  </p>
+                  <p className="text-slate-400 print:text-slate-600 font-mono text-[11px] print:text-[10px]">
+                    Amount:{" "}
+                    <span className="text-emerald-400 print:text-emerald-700 font-bold">
+                      {formatINR(payableAmount)}
+                    </span>
+                  </p>
+                  <p className="text-[10px] print:text-[9px] text-slate-400 print:text-slate-600 leading-snug pt-1 print:pt-0.5">
                     Scan via PhonePe, Google Pay, Paytm, or BHIM for instant reconciliation.
                   </p>
                 </div>
               </div>
 
               {(company.bankName || company.accountNo || company.ifscCode) && (
-                <div className="mt-4 pt-3.5 border-t border-slate-800 space-y-1 text-[11px] font-mono text-slate-300">
-                  <div className="flex items-center gap-1.5 text-emerald-400 font-sans font-bold uppercase text-[10px] mb-1">
-                    <Landmark className="h-3.5 w-3.5" />
+                <div className="mt-4 pt-3.5 print:mt-2.5 print:pt-2 border-t border-slate-800 print:border-slate-300 space-y-1 print:space-y-0.5 text-[11px] print:text-[10px] font-mono text-slate-300 print:text-slate-800">
+                  <div className="flex items-center gap-1.5 text-emerald-400 print:text-emerald-800 font-sans font-bold uppercase text-[10px] print:text-[9.5px] mb-1 print:mb-0.5">
+                    <Landmark className="h-3.5 w-3.5 print:h-3 print:w-3 shrink-0" />
                     <span>Bank Transfer (NEFT / IMPS / RTGS)</span>
                   </div>
-                  {company.bankName && (
-                    <p className="text-slate-400">Bank: <span className="text-white">{company.bankName}</span></p>
-                  )}
-                  {company.accountNo && (
-                    <p className="text-slate-400">A/C No: <span className="text-white font-bold">{company.accountNo}</span></p>
-                  )}
-                  {company.ifscCode && (
-                    <p className="text-slate-400">IFSC: <span className="text-cyan-400 font-bold">{company.ifscCode}</span></p>
-                  )}
+                  <div className="print:flex print:flex-wrap print:gap-x-4 print:gap-y-0.5 space-y-1 print:space-y-0">
+                    {company.bankName && (
+                      <p className="text-slate-400 print:text-slate-600">
+                        Bank: <span className="text-white print:text-slate-900 font-semibold">{company.bankName}</span>
+                      </p>
+                    )}
+                    {company.accountNo && (
+                      <p className="text-slate-400 print:text-slate-600">
+                        A/C No: <span className="text-white print:text-slate-900 font-bold">{company.accountNo}</span>
+                      </p>
+                    )}
+                    {company.ifscCode && (
+                      <p className="text-slate-400 print:text-slate-600">
+                        IFSC: <span className="text-cyan-400 print:text-blue-800 font-bold">{company.ifscCode}</span>
+                      </p>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
 
             {/* Tax Totals Column */}
-            <div className="md:col-span-6 space-y-2 font-mono text-xs">
-              <div className="flex justify-between text-slate-400">
+            <div className="md:col-span-6 print:col-span-5 space-y-2 print:space-y-1 font-mono text-xs print:text-[10.5px]">
+              <div className="flex justify-between text-slate-400 print:text-slate-700">
                 <span>Taxable Subtotal:</span>
                 <span>{formatINR(invoice.subtotal)}</span>
               </div>
 
               {invoice.taxType === "INTRA_STATE" ? (
                 <>
-                  <div className="flex justify-between text-slate-400">
+                  <div className="flex justify-between text-slate-400 print:text-slate-700">
                     <span>CGST ({invoice.cgstRate}%):</span>
                     <span>{formatINR(invoice.cgstAmount)}</span>
                   </div>
-                  <div className="flex justify-between text-slate-400">
+                  <div className="flex justify-between text-slate-400 print:text-slate-700">
                     <span>SGST ({invoice.sgstRate}%):</span>
                     <span>{formatINR(invoice.sgstAmount)}</span>
                   </div>
                 </>
               ) : (
-                <div className="flex justify-between text-slate-400">
+                <div className="flex justify-between text-slate-400 print:text-slate-700">
                   <span>IGST ({invoice.igstRate}%):</span>
                   <span>{formatINR(invoice.igstAmount)}</span>
                 </div>
               )}
 
-              <div className="flex justify-between border-t border-slate-700 pt-2 text-base font-bold text-white">
+              <div className="flex justify-between border-t border-slate-700 print:border-slate-400 pt-2 print:pt-1.5 text-base print:text-sm font-bold text-white print:text-slate-900">
                 <span>Invoice Total:</span>
                 <span>{formatINR(invoice.totalAmount)}</span>
               </div>
 
-              <div className="flex justify-between text-emerald-400 pt-1">
+              <div className="flex justify-between text-emerald-400 print:text-emerald-700 pt-1 print:pt-0.5">
                 <span>Amount Paid:</span>
                 <span>{formatINR(invoice.amountPaid)}</span>
               </div>
 
-              <div className="flex justify-between text-base font-bold text-cyan-400 border-t border-slate-800 pt-2">
+              <div className="flex justify-between text-base print:text-sm font-bold text-cyan-400 print:text-blue-800 border-t border-slate-800 print:border-slate-300 pt-2 print:pt-1.5">
                 <span>Balance Due:</span>
                 <span>{formatINR(invoice.balanceDue)}</span>
               </div>
 
-              <p className="text-[11px] text-slate-400 font-sans italic pt-2">
+              <p className="text-[11px] print:text-[9.5px] text-slate-400 print:text-slate-600 font-sans italic pt-2 print:pt-1 leading-snug">
                 Amount in words: {numberToWords(invoice.totalAmount)}
               </p>
             </div>
           </div>
 
           {/* Footer Signature */}
-          <div className="mt-12 pt-8 border-t border-slate-800 flex justify-between items-end text-xs text-slate-400">
-            <div>
-              <p className="font-semibold text-slate-300">Terms & Conditions:</p>
-              <p className="text-[11px] text-slate-500 whitespace-pre-line mt-1">
+          <div className="mt-12 pt-8 print:mt-4 print:pt-3 border-t border-slate-800 print:border-slate-300 flex justify-between items-end gap-6 text-xs print:text-[10px] text-slate-400 print:text-slate-700 print-avoid-break">
+            <div className="max-w-[60%]">
+              <p className="font-semibold text-slate-300 print:text-slate-900">
+                Terms &amp; Conditions:
+              </p>
+              <p className="text-[11px] print:text-[9.5px] text-slate-500 print:text-slate-700 whitespace-pre-line mt-1 print:mt-0.5 leading-snug">
                 {invoice.terms || `1. Goods once sold will not be taken back.\n2. Warranty valid per manufacturer terms.\n3. Subject to ${company.state} Jurisdiction.`}
               </p>
             </div>
-            <div className="text-right">
-              <div className="flex justify-end items-end border-b border-dashed border-slate-700 w-52 ml-auto pb-1 mb-1.5">
+            <div className="text-right shrink-0">
+              <div className="flex justify-end items-end border-b border-dashed border-slate-700 print:border-slate-400 w-52 print:w-44 ml-auto pb-1 mb-1.5 print:mb-1">
                 <img
                   src="/api/public/signature"
                   alt="Authorized Signatory"
-                  className="h-14 w-auto max-w-[180px] object-contain brightness-0 invert print:filter-none"
+                  className="h-14 print:h-11 w-auto max-w-[180px] object-contain brightness-0 invert print:filter-none"
                 />
               </div>
-              <p className="text-slate-300 font-semibold">For {company.name}</p>
-              <p className="text-[11px] text-slate-500">Authorized Signatory</p>
+              <p className="text-slate-300 print:text-slate-900 font-semibold print:text-[10.5px]">
+                For {company.name}
+              </p>
+              <p className="text-[11px] print:text-[9.5px] text-slate-500 print:text-slate-600">
+                Authorized Signatory
+              </p>
             </div>
           </div>
         </div>
