@@ -299,81 +299,85 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
             </table>
           </div>
 
-          {/* Totals & UPI QR Code Section */}
-          <div className="mt-6 pt-5 sm:mt-8 sm:pt-6 print:mt-3 print:pt-3 border-t border-slate-800 print:border-slate-300 grid grid-cols-1 md:grid-cols-12 print:grid-cols-12 gap-6 sm:gap-8 print:gap-4 items-start print-avoid-break">
-            {/* UPI QR, Razorpay & Bank Column */}
+          {/* Totals & Payment Options Section (Balanced 2-Column Executive Layout) */}
+          <div className="mt-6 pt-5 sm:mt-8 sm:pt-6 print:mt-3 print:pt-3 border-t border-slate-800 print:border-slate-300 grid grid-cols-1 md:grid-cols-12 print:grid-cols-12 gap-5 sm:gap-6 print:gap-4 items-stretch print-avoid-break">
+            {/* Left Column: Direct Zero-Fee UPI QR & Bank Transfer */}
             <div
               id="upi-payment"
-              className="md:col-span-6 print:col-span-7 rounded-xl border border-cyan-500/30 bg-[#070b14] p-4 sm:p-5 print:rounded-lg print:border-slate-300 print:bg-slate-50 print:p-3 order-2 md:order-1 print:order-1"
+              className="md:col-span-6 print:col-span-7 rounded-xl border border-cyan-500/30 bg-[#070b14] p-4 sm:p-5 print:rounded-lg print:border-slate-300 print:bg-slate-50 print:p-3 flex flex-col justify-between order-2 md:order-1 print:order-1"
             >
-              {showRazorpay && (
-                <RazorpayPayButton
-                  token={token}
-                  formattedAmount={formatINR(payableAmount)}
-                  mode={razorpay.mode}
-                />
-              )}
-
-              <div className="flex items-center gap-2 text-cyan-400 print:text-blue-800 text-xs print:text-[10px] font-bold uppercase mb-3 print:mb-2">
-                <QrCode className="h-4 w-4 print:h-3.5 print:w-3.5 shrink-0" />
-                <span>Instant UPI Payment QR Code</span>
-              </div>
-
-              <div className="flex flex-col sm:flex-row print:flex-row items-center print:items-start gap-5 print:gap-3">
-                {qrDataUrl && (
-                  <div className="bg-white p-2.5 print:p-1.5 rounded-xl print:rounded-lg shadow-lg print:shadow-none print:border print:border-slate-200 shrink-0">
-                    <img
-                      src={qrDataUrl}
-                      alt="UPI Payment QR Code"
-                      className="w-32 h-32 print:w-24 print:h-24 object-contain"
-                    />
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-3 print:mb-2">
+                  <div className="flex items-center gap-2 text-cyan-400 print:text-blue-800 text-xs print:text-[10px] font-bold uppercase">
+                    <QrCode className="h-4 w-4 print:h-3.5 print:w-3.5 shrink-0" />
+                    <span>Instant UPI Payment QR</span>
                   </div>
-                )}
-                <div className="text-xs print:text-[10px] space-y-1.5 print:space-y-0.5 text-slate-300 print:text-slate-800 min-w-0 flex-1">
-                  <p className="text-slate-400 print:text-slate-600 font-mono text-[11px] print:text-[10px] break-all">
-                    UPI VPA:{" "}
-                    <span className="text-cyan-400 print:text-blue-800 font-bold break-all">
-                      {liveUpiId}
-                    </span>
-                  </p>
-                  <p className="text-slate-400 print:text-slate-600 font-mono text-[11px] print:text-[10px] leading-snug">
-                    Payee: <span className="text-white print:text-slate-900 font-semibold">{livePayeeName}</span>
-                  </p>
-                  <p className="text-slate-400 print:text-slate-600 font-mono text-[11px] print:text-[10px]">
-                    Amount:{" "}
-                    <span className="text-emerald-400 print:text-emerald-700 font-bold">
-                      {formatINR(payableAmount)}
-                    </span>
-                  </p>
-                  <p className="text-[10px] print:text-[9px] text-slate-400 print:text-slate-600 leading-snug pt-1 print:pt-0.5">
-                    Scan via PhonePe, Google Pay, Paytm, or BHIM for instant reconciliation.
-                  </p>
+                  <span className="rounded-full border border-emerald-500/30 bg-emerald-950/70 px-2 py-0.5 text-[9.5px] font-bold uppercase text-emerald-400 no-print">
+                    0% Fee
+                  </span>
                 </div>
-              </div>
 
-              {showPayActions && (
-                <UpiPayActions
-                  upiUri={liveUpiUri}
-                  upiId={liveUpiId}
-                  formattedAmount={formatINR(payableAmount)}
-                />
-              )}
+                <div className="flex flex-col sm:flex-row print:flex-row items-center print:items-start gap-4 print:gap-3">
+                  {qrDataUrl && (
+                    <div className="bg-white p-2 print:p-1.5 rounded-xl print:rounded-lg shadow-lg print:shadow-none print:border print:border-slate-200 shrink-0">
+                      <img
+                        src={qrDataUrl}
+                        alt="UPI Payment QR Code"
+                        className="w-28 h-28 print:w-24 print:h-24 object-contain"
+                      />
+                    </div>
+                  )}
+                  <div className="text-xs print:text-[10px] space-y-1.5 print:space-y-0.5 text-slate-300 print:text-slate-800 min-w-0 flex-1 w-full">
+                    <div className="font-mono text-[11px] print:text-[10px]">
+                      <span className="text-slate-400 print:text-slate-600 block text-[10px] uppercase">
+                        UPI VPA
+                      </span>
+                      <span className="text-cyan-400 print:text-blue-800 font-bold break-all">
+                        {liveUpiId}
+                      </span>
+                    </div>
+                    <p className="text-slate-400 print:text-slate-600 font-mono text-[11px] print:text-[10px] leading-snug">
+                      Payee:{" "}
+                      <span className="text-white print:text-slate-900 font-semibold">
+                        {livePayeeName}
+                      </span>
+                    </p>
+                    <p className="text-slate-400 print:text-slate-600 font-mono text-[11px] print:text-[10px]">
+                      Amount:{" "}
+                      <span className="text-emerald-400 print:text-emerald-700 font-bold">
+                        {formatINR(payableAmount)}
+                      </span>
+                    </p>
+                    <p className="text-[10px] print:text-[9px] text-slate-400 print:text-slate-600 leading-snug">
+                      Scan via PhonePe, Google Pay, Paytm, or BHIM.
+                    </p>
+                  </div>
+                </div>
+
+                {showPayActions && (
+                  <UpiPayActions
+                    upiUri={liveUpiUri}
+                    upiId={liveUpiId}
+                    formattedAmount={formatINR(payableAmount)}
+                  />
+                )}
+              </div>
 
               {(company.bankName || company.accountNo || company.ifscCode) && (
-                <div className="mt-4 pt-3.5 print:mt-2.5 print:pt-2 border-t border-slate-800 print:border-slate-300 space-y-1 print:space-y-0.5 text-[11px] print:text-[10px] font-mono text-slate-300 print:text-slate-800">
+                <div className="mt-4 pt-3 print:mt-2.5 print:pt-2 border-t border-slate-800 print:border-slate-300 space-y-1 print:space-y-0.5 text-[11px] print:text-[10px] font-mono text-slate-300 print:text-slate-800">
                   <div className="flex items-center gap-1.5 text-emerald-400 print:text-emerald-800 font-sans font-bold uppercase text-[10px] print:text-[9.5px] mb-1 print:mb-0.5">
                     <Landmark className="h-3.5 w-3.5 print:h-3 print:w-3 shrink-0" />
                     <span>Bank Transfer (NEFT / IMPS / RTGS)</span>
                   </div>
-                  <div className="print:flex print:flex-wrap print:gap-x-4 print:gap-y-0.5 space-y-1 print:space-y-0">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 print:flex print:flex-wrap print:gap-x-4 gap-x-3 gap-y-1 print:gap-y-0.5">
                     {company.bankName && (
-                      <p className="text-slate-400 print:text-slate-600">
+                      <p className="text-slate-400 print:text-slate-600 sm:col-span-2">
                         Bank: <span className="text-white print:text-slate-900 font-semibold">{company.bankName}</span>
                       </p>
                     )}
                     {company.accountNo && (
                       <p className="text-slate-400 print:text-slate-600">
-                        A/C No: <span className="text-white print:text-slate-900 font-bold">{company.accountNo}</span>
+                        A/C: <span className="text-white print:text-slate-900 font-bold">{company.accountNo}</span>
                       </p>
                     )}
                     {company.ifscCode && (
@@ -386,76 +390,86 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
               )}
             </div>
 
-            {/* Tax Totals Column */}
-            <div className="md:col-span-6 print:col-span-5 space-y-2 print:space-y-1 font-mono text-xs print:text-[10.5px] order-1 md:order-2 print:order-2">
-              <div className="flex justify-between text-slate-400 print:text-slate-700">
-                <span>Taxable Subtotal:</span>
-                <span>{formatINR(invoice.subtotal)}</span>
-              </div>
-
-              {invoice.taxType === "INTRA_STATE" ? (
-                <>
-                  <div className="flex justify-between text-slate-400 print:text-slate-700">
-                    <span>CGST ({invoice.cgstRate}%):</span>
-                    <span>{formatINR(invoice.cgstAmount)}</span>
-                  </div>
-                  <div className="flex justify-between text-slate-400 print:text-slate-700">
-                    <span>SGST ({invoice.sgstRate}%):</span>
-                    <span>{formatINR(invoice.sgstAmount)}</span>
-                  </div>
-                </>
-              ) : (
+            {/* Right Column: Tax Totals Summary + Online Card Checkout */}
+            <div className="md:col-span-6 print:col-span-5 flex flex-col justify-between gap-4 print:gap-0 order-1 md:order-2 print:order-2">
+              <div className="rounded-xl border border-slate-800/80 bg-[#070b14] p-4 sm:p-5 print:rounded-none print:border-0 print:bg-transparent print:p-0 space-y-2 print:space-y-1 font-mono text-xs print:text-[10.5px] flex-1">
                 <div className="flex justify-between text-slate-400 print:text-slate-700">
-                  <span>IGST ({invoice.igstRate}%):</span>
-                  <span>{formatINR(invoice.igstAmount)}</span>
+                  <span>Taxable Subtotal:</span>
+                  <span>{formatINR(invoice.subtotal)}</span>
                 </div>
-              )}
 
-              <div className="flex justify-between border-t border-slate-700 print:border-slate-400 pt-2 print:pt-1.5 text-base print:text-sm font-bold text-white print:text-slate-900">
-                <span>Invoice Total:</span>
-                <span>{formatINR(invoice.totalAmount)}</span>
-              </div>
-
-              <div className="flex justify-between text-emerald-400 print:text-emerald-700 pt-1 print:pt-0.5">
-                <span>Amount Paid:</span>
-                <span>{formatINR(invoice.amountPaid)}</span>
-              </div>
-
-              <div className="flex justify-between text-base print:text-sm font-bold text-cyan-400 print:text-blue-800 border-t border-slate-800 print:border-slate-300 pt-2 print:pt-1.5">
-                <span>Balance Due:</span>
-                <span>{formatINR(invoice.balanceDue)}</span>
-              </div>
-
-              <p className="text-[11px] print:text-[9.5px] text-slate-400 print:text-slate-600 font-sans italic pt-2 print:pt-1 leading-snug">
-                Amount in words: {numberToWords(invoice.totalAmount)}
-              </p>
-
-              {invoice.payments.length > 0 && (
-                <div className="mt-3 pt-2.5 border-t border-slate-800 print:border-slate-300 space-y-1">
-                  <p className="text-[10px] font-sans font-bold uppercase tracking-wider text-emerald-400 print:text-emerald-800">
-                    Recorded Payment Receipts
-                  </p>
-                  {invoice.payments.map((p) => (
-                    <div
-                      key={p.id}
-                      className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] print:text-[9.5px] text-slate-300 print:text-slate-700"
-                    >
-                      <span className="truncate">
-                        {p.paymentMode.replace(/_/g, " ")}
-                        {p.referenceNumber ? ` • ${p.referenceNumber}` : ""}
-                      </span>
-                      <span className="font-bold text-emerald-400 print:text-emerald-700 shrink-0">
-                        {formatINR(p.amount)}
-                      </span>
+                {invoice.taxType === "INTRA_STATE" ? (
+                  <>
+                    <div className="flex justify-between text-slate-400 print:text-slate-700">
+                      <span>CGST ({invoice.cgstRate}%):</span>
+                      <span>{formatINR(invoice.cgstAmount)}</span>
                     </div>
-                  ))}
+                    <div className="flex justify-between text-slate-400 print:text-slate-700">
+                      <span>SGST ({invoice.sgstRate}%):</span>
+                      <span>{formatINR(invoice.sgstAmount)}</span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex justify-between text-slate-400 print:text-slate-700">
+                    <span>IGST ({invoice.igstRate}%):</span>
+                    <span>{formatINR(invoice.igstAmount)}</span>
+                  </div>
+                )}
+
+                <div className="flex justify-between border-t border-slate-700 print:border-slate-400 pt-2 print:pt-1.5 text-base print:text-sm font-bold text-white print:text-slate-900">
+                  <span>Invoice Total:</span>
+                  <span>{formatINR(invoice.totalAmount)}</span>
                 </div>
+
+                <div className="flex justify-between text-emerald-400 print:text-emerald-700 pt-1 print:pt-0.5">
+                  <span>Amount Paid:</span>
+                  <span>{formatINR(invoice.amountPaid)}</span>
+                </div>
+
+                <div className="flex justify-between text-base print:text-sm font-bold text-cyan-400 print:text-blue-800 border-t border-slate-800 print:border-slate-300 pt-2 print:pt-1.5">
+                  <span>Balance Due:</span>
+                  <span>{formatINR(invoice.balanceDue)}</span>
+                </div>
+
+                <p className="text-[11px] print:text-[9.5px] text-slate-400 print:text-slate-600 font-sans italic pt-1.5 print:pt-1 leading-snug">
+                  Amount in words: {numberToWords(invoice.totalAmount)}
+                </p>
+
+                {invoice.payments.length > 0 && (
+                  <div className="mt-3 pt-2.5 border-t border-slate-800 print:border-slate-300 space-y-1">
+                    <p className="text-[10px] font-sans font-bold uppercase tracking-wider text-emerald-400 print:text-emerald-800">
+                      Recorded Payment Receipts
+                    </p>
+                    {invoice.payments.map((p) => (
+                      <div
+                        key={p.id}
+                        className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] print:text-[9.5px] text-slate-300 print:text-slate-700"
+                      >
+                        <span className="truncate">
+                          {p.paymentMode.replace(/_/g, " ")}
+                          {p.referenceNumber ? ` • ${p.referenceNumber}` : ""}
+                        </span>
+                        <span className="font-bold text-emerald-400 print:text-emerald-700 shrink-0">
+                          {formatINR(p.amount)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {showRazorpay && (
+                <RazorpayPayButton
+                  token={token}
+                  formattedAmount={formatINR(payableAmount)}
+                  mode={razorpay.mode}
+                />
               )}
             </div>
           </div>
 
           {/* Footer Signature */}
-          <div className="mt-8 pt-6 sm:mt-12 sm:pt-8 print:mt-4 print:pt-3 border-t border-slate-800 print:border-slate-300 flex flex-col sm:flex-row print:flex-row justify-between items-start sm:items-end print:items-end gap-6 text-xs print:text-[10px] text-slate-400 print:text-slate-700 print-avoid-break">
+          <div className="mt-6 pt-5 sm:mt-8 sm:pt-6 print:mt-4 print:pt-3 border-t border-slate-800 print:border-slate-300 flex flex-col sm:flex-row print:flex-row justify-between items-start sm:items-end print:items-end gap-6 text-xs print:text-[10px] text-slate-400 print:text-slate-700 print-avoid-break">
             <div className="w-full sm:max-w-[60%] print:max-w-[60%]">
               <p className="font-semibold text-slate-300 print:text-slate-900">
                 Terms &amp; Conditions:

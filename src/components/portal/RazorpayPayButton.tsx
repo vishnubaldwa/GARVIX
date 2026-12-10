@@ -194,28 +194,32 @@ export function RazorpayPayButton({
   }
 
   return (
-    <div className="mb-4 rounded-xl border border-indigo-500/40 bg-gradient-to-br from-indigo-950/60 via-[#0b1328] to-cyan-950/40 p-4 space-y-3 no-print">
+    <div className="rounded-xl border border-indigo-500/35 bg-gradient-to-br from-indigo-950/60 via-[#0b1328] to-slate-950 p-4 space-y-2.5 no-print">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-indigo-300 text-xs font-bold uppercase tracking-wide">
-          <CreditCard className="h-4 w-4 shrink-0 text-cyan-400" />
-          <span>Pay Online — Card / NetBanking / UPI</span>
+        <div className="flex items-center gap-2 text-indigo-300 text-[11px] font-bold uppercase tracking-wider">
+          <CreditCard className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+          <span>Pay Online — Card / NetBanking</span>
         </div>
-        {mode === "TEST" && (
+        {mode === "TEST" ? (
           <span className="rounded bg-amber-500/20 border border-amber-400/40 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-300">
             Test Mode
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-semibold">
+            <ShieldCheck className="h-3 w-3" /> Razorpay
           </span>
         )}
       </div>
 
       {successMsg && (
-        <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/70 p-2.5 text-xs text-emerald-300 flex items-center gap-2">
+        <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/70 p-2 text-xs text-emerald-300 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
           <span>{successMsg}</span>
         </div>
       )}
 
       {error && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-950/70 p-2.5 text-xs text-rose-300 flex items-center gap-2">
+        <div className="rounded-lg border border-rose-500/40 bg-rose-950/70 p-2 text-xs text-rose-300 flex items-center gap-2">
           <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
           <span>{error}</span>
         </div>
@@ -225,7 +229,7 @@ export function RazorpayPayButton({
         type="button"
         onClick={handlePayNow}
         disabled={loading || verifying}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 via-blue-500 to-cyan-400 px-4 py-3 text-xs sm:text-sm font-extrabold text-white shadow-lg shadow-indigo-500/25 hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-indigo-500 via-blue-500 to-cyan-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-md shadow-indigo-500/20 hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60"
       >
         {loading || verifying ? (
           <Loader2 className="h-4 w-4 animate-spin shrink-0" />
@@ -237,17 +241,12 @@ export function RazorpayPayButton({
             ? "Verifying Payment..."
             : loading
             ? "Connecting to Razorpay..."
-            : `Pay ${formattedAmount} with Card / NetBanking / UPI`}
+            : `Pay ${formattedAmount} — Card / NetBanking / UPI`}
         </span>
       </button>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
-        <span className="font-mono text-slate-300">
-          Visa &bull; Mastercard &bull; RuPay &bull; NetBanking &bull; EMI &bull; UPI
-        </span>
-        <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
-          <ShieldCheck className="h-3.5 w-3.5" /> Secured by Razorpay
-        </span>
+      <div className="text-center text-[10px] font-mono text-slate-400">
+        Visa &bull; Mastercard &bull; RuPay &bull; NetBanking &bull; EMI &bull; UPI
       </div>
     </div>
   );
