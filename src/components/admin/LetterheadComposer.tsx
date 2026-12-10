@@ -1,15 +1,27 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  Calendar,
+  Eraser,
   FileText,
+  Hash,
+  Italic,
+  List,
+  ListOrdered,
+  Minus,
+  PenTool,
+  Plus,
   Printer,
   RotateCcw,
   Sparkles,
-  PenTool,
   Stamp,
-  Calendar,
-  Hash,
+  Underline,
 } from "lucide-react";
 import { CompanySettingsData } from "@/lib/settings";
 
@@ -20,9 +32,12 @@ interface LetterTemplate {
   refNo: string;
   recipient: string;
   subject: string;
-  body: string;
+  subjectAlign: "left" | "center" | "right";
+  bodyHtml: string;
   showSignature: boolean;
 }
+
+type TextAlignOption = "left" | "center" | "right" | "justify";
 
 function formatDisplayDate(isoDate: string): string {
   if (!isoDate) return "";
@@ -43,6 +58,117 @@ function getTodayIso(): string {
   return `${y}-${m}-${d}`;
 }
 
+const ALLOWED_TAGS = new Set([
+  "P",
+  "DIV",
+  "BR",
+  "B",
+  "STRONG",
+  "I",
+  "EM",
+  "U",
+  "UL",
+  "OL",
+  "LI",
+  "SPAN",
+]);
+
+function sanitizeLetterHtml(dirtyHtml: string): string {
+  if (typeof window === "undefined" || !dirtyHtml.trim()) return "";
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(`<div>${dirtyHtml}</div>`, "text/html");
+  const root = doc.body.firstElementChild;
+  if (!root) return "";
+
+  const cleanNode = (node: Node): Node | null => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      return document.createTextNode(node.textContent || "");
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      return null;
+    }
+
+    const el = node as HTMLElement;
+    const tag = el.tagName.toUpperCase();
+
+    // Map legacy <font size="..."> produced by execCommand to clean <span>
+    if (tag === "FONT") {
+      const span = document.createElement("span");
+      const sizeAttr = el.getAttribute("size");
+      const sizeMap: Record<string, string> = {
+        "1": "8.5pt",
+        "2": "9.5pt",
+        "3": "10.5pt",
+        "4": "12pt",
+        "5": "14pt",
+        "6": "16pt",
+        "7": "18pt",
+      };
+      if (sizeAttr && sizeMap[sizeAttr]) {
+        span.style.fontSize = sizeMap[sizeAttr];
+      }
+      el.childNodes.forEach((child) => {
+        const cleaned = cleanNode(child);
+        if (cleaned) span.appendChild(cleaned);
+      });
+      return span;
+    }
+
+    if (!ALLOWED_TAGS.has(tag)) {
+      const frag = document.createDocumentFragment();
+      el.childNodes.forEach((child) => {
+        const cleaned = cleanNode(child);
+        if (cleaned) frag.appendChild(cleaned);
+      });
+      return frag;
+    }
+
+    const out = document.createElement(tag.toLowerCase());
+
+    // Whitelist safe inline styles only
+    const align = el.style.textAlign || el.getAttribute("align") || "";
+    if (["left", "center", "right", "justify"].includes(align.toLowerCase())) {
+      out.style.textAlign = align.toLowerCase();
+    }
+
+    const fontSize = el.style.fontSize;
+    if (fontSize && /^\d+(\.\d+)?(pt|px|em|rem|%)$/.test(fontSize.trim())) {
+      out.style.fontSize = fontSize.trim();
+    }
+
+    const fontWeight = el.style.fontWeight;
+    if (fontWeight && /^(bold|bolder|normal|[4-9]00)$/.test(fontWeight.trim())) {
+      out.style.fontWeight = fontWeight.trim();
+    }
+
+    const fontStyle = el.style.fontStyle;
+    if (fontStyle && /^(italic|normal)$/.test(fontStyle.trim())) {
+      out.style.fontStyle = fontStyle.trim();
+    }
+
+    const textDeco = el.style.textDecoration || el.style.textDecorationLine;
+    if (textDeco && textDeco.includes("underline")) {
+      out.style.textDecoration = "underline";
+    }
+
+    el.childNodes.forEach((child) => {
+      const cleaned = cleanNode(child);
+      if (cleaned) out.appendChild(cleaned);
+    });
+
+    return out;
+  };
+
+  const container = document.createElement("div");
+  root.childNodes.forEach((child) => {
+    const cleaned = cleanNode(child);
+    if (cleaned) container.appendChild(cleaned);
+  });
+
+  return container.innerHTML;
+}
+
 function getTemplates(companyName: string, cin: string): LetterTemplate[] {
   return [
     {
@@ -52,7 +178,8 @@ function getTemplates(companyName: string, cin: string): LetterTemplate[] {
       refNo: "",
       recipient: "",
       subject: "",
-      body: "",
+      subjectAlign: "left",
+      bodyHtml: "",
       showSignature: true,
     },
     {
@@ -63,11 +190,8 @@ function getTemplates(companyName: string, cin: string): LetterTemplate[] {
       recipient: "",
       subject:
         "CERTIFIED TRUE COPY OF THE RESOLUTION PASSED AT THE MEETING OF THE BOARD OF DIRECTORS",
-      body: `**RESOLVED THAT** the Board of Directors of **${companyName}** (CIN: ${cin}) hereby approves and authorizes **Mr. Vishnu Baldwa**, Director of the Company, to sign, execute, submit, and deliver all necessary applications, forms, agreements, declarations, and related documents on behalf of the Company.
-
-**RESOLVED FURTHER THAT** Mr. Vishnu Baldwa, Director, be and is hereby authorized to take all such steps and perform all such acts, deeds, and things as may be necessary, proper, or incidental to give effect to the above resolution.
-
-**CERTIFIED TO BE TRUE COPY**`,
+      subjectAlign: "center",
+      bodyHtml: `<p><strong>RESOLVED THAT</strong> the Board of Directors of <strong>${companyName}</strong> (CIN: ${cin}) hereby approves and authorizes <strong>Mr. Vishnu Baldwa</strong>, Director of the Company, to sign, execute, submit, and deliver all necessary applications, forms, agreements, declarations, and related documents on behalf of the Company.</p><p><strong>RESOLVED FURTHER THAT</strong> Mr. Vishnu Baldwa, Director, be and is hereby authorized to take all such steps and perform all such acts, deeds, and things as may be necessary, proper, or incidental to give effect to the above resolution.</p><p><strong><u>CERTIFIED TO BE TRUE COPY</u></strong></p>`,
       showSignature: true,
     },
     {
@@ -77,11 +201,8 @@ function getTemplates(companyName: string, cin: string): LetterTemplate[] {
       refNo: "GARVIX/AUTH/2026-27/01",
       recipient: "To Whomsoever It May Concern,",
       subject: "Letter of Authorization",
-      body: `This is to certify that **${companyName}** hereby authorizes **[Authorized Person Name]**, holding designation **[Designation]** (ID Proof: **[Aadhaar / PAN No.]**), to represent the Company and submit/collect official documents, complete verifications, and liaise on our behalf for **[Purpose / Department / Bank Name]**.
-
-The specimen signature of the authorized representative is attested below for your kind reference and records.
-
-We request you to extend your kind cooperation and assistance in this regard.`,
+      subjectAlign: "left",
+      bodyHtml: `<p>This is to certify that <strong>${companyName}</strong> hereby authorizes <strong>[Authorized Person Name]</strong>, holding designation <strong>[Designation]</strong> (ID Proof: <strong>[Aadhaar / PAN No.]</strong>), to represent the Company and submit/collect official documents, complete verifications, and liaise on our behalf for <strong>[Purpose / Department / Bank Name]</strong>.</p><p>The specimen signature of the authorized representative is attested below for your kind reference and records.</p><p>We request you to extend your kind cooperation and assistance in this regard.</p>`,
       showSignature: true,
     },
     {
@@ -91,16 +212,8 @@ We request you to extend your kind cooperation and assistance in this regard.`,
       refNo: "GARVIX/HR/2026-27/01",
       recipient: "To,\n[Candidate Full Name]\n[Candidate Address / City]",
       subject: "Offer of Employment — [Job Title / Role]",
-      body: `Dear **[Candidate Name]**,
-
-We are pleased to offer you the position of **[Job Title]** at **${companyName}**, effective from **[Joining Date]**, based at our Gurugram office / remote arrangement as discussed.
-
-**Key Terms of Engagement:**
-1. **Compensation:** Your annual CTC shall be **INR [Amount]/-** payable monthly as per company payroll policy.
-2. **Probation Period:** You will be on probation for **3 (three) months** from your date of joining.
-3. **Confidentiality & IP:** All source code, software designs, client data, and intellectual property created during employment shall remain the sole property of ${companyName}.
-
-Please sign and return a duplicate copy of this letter as a token of your acceptance. We look forward to welcoming you to the GARVIX team.`,
+      subjectAlign: "left",
+      bodyHtml: `<p>Dear <strong>[Candidate Name]</strong>,</p><p>We are pleased to offer you the position of <strong>[Job Title]</strong> at <strong>${companyName}</strong>, effective from <strong>[Joining Date]</strong>, based at our Gurugram office / remote arrangement as discussed.</p><p><strong><u>Key Terms of Engagement:</u></strong></p><ol><li><strong>Compensation:</strong> Your annual CTC shall be <strong>INR [Amount]/-</strong> payable monthly as per company payroll policy.</li><li><strong>Probation Period:</strong> You will be on probation for <strong>3 (three) months</strong> from your date of joining.</li><li><strong>Confidentiality &amp; IP:</strong> All source code, software designs, client data, and intellectual property created during employment shall remain the sole property of ${companyName}.</li></ol><p>Please sign and return a duplicate copy of this letter as a token of your acceptance. We look forward to welcoming you to the GARVIX team.</p>`,
       showSignature: true,
     },
     {
@@ -110,16 +223,8 @@ Please sign and return a duplicate copy of this letter as a token of your accept
       refNo: "GARVIX/WCC/2026-27/01",
       recipient: "To,\n[Client Company Name]\n[Client Address]",
       subject: "Project Handover & Work Completion Certificate",
-      body: `Dear Sir / Madam,
-
-This is to certify that **${companyName}** has successfully completed the design, development, testing, and deployment of **[Project / Software / RFID System Name]** as per the agreed scope of work and technical specifications.
-
-**Deliverables Completed:**
-1. Application / System deployed on production environment and verified live.
-2. Admin access credentials, operational walkthrough, and onboarding completed.
-3. Post-deployment bug-fixing support active for **30 days** from the handover date as per agreed Terms & Conditions.
-
-We thank you for partnering with GARVIX and remain committed to supporting your business growth.`,
+      subjectAlign: "left",
+      bodyHtml: `<p>Dear Sir / Madam,</p><p>This is to certify that <strong>${companyName}</strong> has successfully completed the design, development, testing, and deployment of <strong>[Project / Software / RFID System Name]</strong> as per the agreed scope of work and technical specifications.</p><p><strong><u>Deliverables Completed:</u></strong></p><ol><li>Application / System deployed on production environment and verified live.</li><li>Admin access credentials, operational walkthrough, and onboarding completed.</li><li>Post-deployment bug-fixing support active for <strong>30 days</strong> from the handover date as per agreed Terms &amp; Conditions.</li></ol><p>We thank you for partnering with GARVIX and remain committed to supporting your business growth.</p>`,
       showSignature: true,
     },
     {
@@ -129,31 +234,11 @@ We thank you for partnering with GARVIX and remain committed to supporting your 
       refNo: "GARVIX/NOC/2026-27/01",
       recipient: "To Whomsoever It May Concern,",
       subject: "No Objection Certificate (NOC)",
-      body: `This is to certify that **${companyName}** has **no objection** to **[Description of Request / Purpose / Entity Name]** in accordance with applicable statutory regulations and company policies.
-
-This No Objection Certificate is issued upon request for official submission and verification purposes only, without any financial liability on the Company unless expressly agreed in writing.`,
+      subjectAlign: "center",
+      bodyHtml: `<p>This is to certify that <strong>${companyName}</strong> has <strong>no objection</strong> to <strong>[Description of Request / Purpose / Entity Name]</strong> in accordance with applicable statutory regulations and company policies.</p><p>This No Objection Certificate is issued upon request for official submission and verification purposes only, without any financial liability on the Company unless expressly agreed in writing.</p>`,
       showSignature: true,
     },
   ];
-}
-
-function renderFormattedLine(line: string, lineIdx: number) {
-  // Supports inline **bold** segments cleanly without dangerouslySetInnerHTML
-  const parts = line.split(/(\*\*[^*]+\*\*)/g);
-  return (
-    <span key={lineIdx}>
-      {parts.map((part, idx) => {
-        if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-          return (
-            <strong key={idx} className="font-bold text-slate-950">
-              {part.slice(2, -2)}
-            </strong>
-          );
-        }
-        return <span key={idx}>{part}</span>;
-      })}
-    </span>
-  );
 }
 
 export function LetterheadComposer({
@@ -180,13 +265,24 @@ export function LetterheadComposer({
     [companyLegalName, cin]
   );
 
+  const editorRef = useRef<HTMLDivElement | null>(null);
+  const savedRangeRef = useRef<Range | null>(null);
+
   const [activeTemplateId, setActiveTemplateId] = useState("blank");
   const [showRefDate, setShowRefDate] = useState(false);
   const [refNo, setRefNo] = useState("");
   const [letterDate, setLetterDate] = useState<string>(getTodayIso);
   const [recipient, setRecipient] = useState("");
+  const [recipientAlign, setRecipientAlign] = useState<"left" | "center" | "right">("left");
   const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
+  const [subjectAlign, setSubjectAlign] = useState<"left" | "center" | "right">("left");
+  const [subjectBold, setSubjectBold] = useState(true);
+  const [subjectUnderline, setSubjectUnderline] = useState(true);
+  const [bodyHtml, setBodyHtml] = useState("");
+  const [baseFontSize, setBaseFontSize] = useState<number>(10.5); // in pt (8 to 16)
+  const [bodyDefaultAlign, setBodyDefaultAlign] = useState<TextAlignOption>("justify");
+  const [lineSpacing, setLineSpacing] = useState<number>(1.65);
+
   const [showSignature, setShowSignature] = useState(true);
   const [showWatermark, setShowWatermark] = useState(true);
   const [showStampBox, setShowStampBox] = useState(false);
@@ -197,14 +293,139 @@ export function LetterheadComposer({
     "Director / Authorized Signatory"
   );
 
+  // Sync editor DOM only when switching templates
+  useEffect(() => {
+    if (editorRef.current && editorRef.current.innerHTML !== bodyHtml) {
+      editorRef.current.innerHTML = bodyHtml;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTemplateId]);
+
+  const syncFromEditor = () => {
+    if (!editorRef.current) return;
+    setBodyHtml(sanitizeLetterHtml(editorRef.current.innerHTML));
+  };
+
+  const saveEditorSelection = () => {
+    const sel = window.getSelection();
+    if (
+      sel &&
+      sel.rangeCount > 0 &&
+      editorRef.current &&
+      editorRef.current.contains(sel.anchorNode)
+    ) {
+      savedRangeRef.current = sel.getRangeAt(0).cloneRange();
+    }
+  };
+
+  const restoreEditorSelection = () => {
+    const range = savedRangeRef.current;
+    if (!range || !editorRef.current) return false;
+    if (!editorRef.current.contains(range.commonAncestorContainer)) return false;
+    editorRef.current.focus();
+    const sel = window.getSelection();
+    if (!sel) return false;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return true;
+  };
+
   const applyTemplate = (tpl: LetterTemplate) => {
     setActiveTemplateId(tpl.id);
     setShowRefDate(tpl.showRefDate);
     setRefNo(tpl.refNo);
     setRecipient(tpl.recipient);
     setSubject(tpl.subject);
-    setBody(tpl.body);
+    setSubjectAlign(tpl.subjectAlign);
+    setBodyHtml(tpl.bodyHtml);
     setShowSignature(tpl.showSignature);
+    if (editorRef.current) {
+      editorRef.current.innerHTML = tpl.bodyHtml;
+    }
+  };
+
+  const runFormatCommand = (command: string, value?: string) => {
+    if (!editorRef.current) return;
+    editorRef.current.focus();
+    try {
+      document.execCommand(command, false, value);
+    } catch {
+      // ignore unsupported command
+    }
+    syncFromEditor();
+  };
+
+  const applySelectionFontSize = (ptSize: string) => {
+    if (!editorRef.current) return;
+    restoreEditorSelection();
+    editorRef.current.focus();
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      // No text highlighted -> update base font size directly
+      const parsed = parseFloat(ptSize);
+      if (!Number.isNaN(parsed)) {
+        setBaseFontSize(Math.min(16, Math.max(8, parsed)));
+      }
+      return;
+    }
+
+    // Use execCommand fontSize with a sentinel value, then replace with exact pt span
+    try {
+      document.execCommand("fontSize", false, "7");
+      const fontEls = editorRef.current.querySelectorAll('font[size="7"]');
+      fontEls.forEach((fontEl) => {
+        const span = document.createElement("span");
+        span.style.fontSize = ptSize;
+        while (fontEl.firstChild) {
+          span.appendChild(fontEl.firstChild);
+        }
+        fontEl.parentNode?.replaceChild(span, fontEl);
+      });
+    } catch {
+      // fallback
+    }
+    syncFromEditor();
+    saveEditorSelection();
+  };
+
+  const handleAlignButton = (align: TextAlignOption) => {
+    if (!editorRef.current) return;
+    const sel = window.getSelection();
+    const hasFocusInside =
+      sel &&
+      sel.rangeCount > 0 &&
+      editorRef.current.contains(sel.anchorNode);
+
+    if (hasFocusInside && editorRef.current.innerText.trim().length > 0) {
+      const cmdMap: Record<TextAlignOption, string> = {
+        left: "justifyLeft",
+        center: "justifyCenter",
+        right: "justifyRight",
+        justify: "justifyFull",
+      };
+      runFormatCommand(cmdMap[align]);
+    } else {
+      setBodyDefaultAlign(align);
+    }
+  };
+
+  const handleEditorPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const plain = e.clipboardData.getData("text/plain");
+    if (!plain) return;
+    const htmlParagraphs = plain
+      .split(/\r?\n\r?\n/)
+      .map((para) => {
+        const escaped = para
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\r?\n/g, "<br>");
+        return `<p>${escaped}</p>`;
+      })
+      .join("");
+    document.execCommand("insertHTML", false, htmlParagraphs);
+    syncFromEditor();
   };
 
   const handlePrint = () => {
@@ -216,15 +437,48 @@ export function LetterheadComposer({
     companyLegalName.split(" ").slice(1).join(" ") ||
     "SOFTWARE SOLUTIONS PRIVATE LIMITED";
 
-  const paragraphs = body
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean);
+  const sanitizedPreviewHtml = useMemo(
+    () => sanitizeLetterHtml(bodyHtml),
+    [bodyHtml]
+  );
 
   return (
     <div className="space-y-6 print:space-y-0">
-      {/* Scoped full-bleed A4 print CSS for Letterhead only */}
+      {/* Scoped full-bleed A4 print CSS + clean rich-text typography */}
       <style>{`
+        .letterhead-richtext p {
+          margin-bottom: 0.75em;
+        }
+        .letterhead-richtext p:last-child {
+          margin-bottom: 0;
+        }
+        .letterhead-richtext ul {
+          list-style-type: disc;
+          padding-left: 1.4em;
+          margin-bottom: 0.75em;
+        }
+        .letterhead-richtext ol {
+          list-style-type: decimal;
+          padding-left: 1.4em;
+          margin-bottom: 0.75em;
+        }
+        .letterhead-richtext li {
+          margin-bottom: 0.3em;
+        }
+        .letterhead-richtext b,
+        .letterhead-richtext strong {
+          font-weight: 700;
+          color: #020617;
+        }
+        .letterhead-richtext u {
+          text-decoration: underline;
+          text-underline-offset: 2px;
+        }
+        .letterhead-editor-box:empty:before {
+          content: attr(data-placeholder);
+          color: #94a3b8;
+          pointer-events: none;
+        }
         @media print {
           @page {
             size: A4 portrait;
@@ -253,7 +507,7 @@ export function LetterheadComposer({
             Official Company Letterhead &amp; Composer
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Print a blank MCA-compliant GARVIX letterhead PDF or draft &amp; sign official letters directly in 1 click.
+            Print a blank MCA-compliant GARVIX letterhead PDF or draft, format (Bold / Italic / Underline / Font Size / Alignment) &amp; sign official letters in 1 click.
           </p>
         </div>
 
@@ -305,13 +559,13 @@ export function LetterheadComposer({
             </div>
           </div>
 
-          {/* Letter Content Form */}
+          {/* Letter Content & Rich Formatting Editor */}
           <div className="admin-card p-5 space-y-4 text-xs">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="font-bold uppercase tracking-wider text-slate-800">
-                Letter Content (Leave blank for empty letterhead)
+                Letter Content &amp; Formatting
               </span>
-              <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer shrink-0">
                 <input
                   type="checkbox"
                   checked={showRefDate}
@@ -350,10 +604,38 @@ export function LetterheadComposer({
               </div>
             )}
 
+            {/* Recipient Block with Left/Center/Right Alignment */}
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Recipient / To Block (Optional)
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="font-semibold text-slate-700">
+                  Recipient / To Block (Optional)
+                </label>
+                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                  {(["left", "center", "right"] as const).map((al) => {
+                    const Icon =
+                      al === "left"
+                        ? AlignLeft
+                        : al === "center"
+                        ? AlignCenter
+                        : AlignRight;
+                    return (
+                      <button
+                        key={al}
+                        type="button"
+                        onClick={() => setRecipientAlign(al)}
+                        title={`Align Recipient ${al}`}
+                        className={`rounded p-1 transition ${
+                          recipientAlign === al
+                            ? "bg-slate-900 text-white"
+                            : "text-slate-500 hover:text-slate-900"
+                        }`}
+                      >
+                        <Icon className="h-3 w-3" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <textarea
                 rows={2}
                 value={recipient}
@@ -363,10 +645,64 @@ export function LetterheadComposer({
               />
             </div>
 
+            {/* Subject Line with Bold, Underline & Alignment */}
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Subject Line (Optional)
-              </label>
+              <div className="flex items-center justify-between mb-1 gap-2">
+                <label className="font-semibold text-slate-700">
+                  Subject Line (Optional)
+                </label>
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSubjectBold((v) => !v)}
+                    title="Bold Subject"
+                    className={`rounded border p-1 transition ${
+                      subjectBold
+                        ? "border-slate-900 bg-slate-900 text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-600"
+                    }`}
+                  >
+                    <Bold className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSubjectUnderline((v) => !v)}
+                    title="Underline Subject"
+                    className={`rounded border p-1 transition ${
+                      subjectUnderline
+                        ? "border-slate-900 bg-slate-900 text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-600"
+                    }`}
+                  >
+                    <Underline className="h-3 w-3" />
+                  </button>
+                  <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 ml-1">
+                    {(["left", "center", "right"] as const).map((al) => {
+                      const Icon =
+                        al === "left"
+                          ? AlignLeft
+                          : al === "center"
+                          ? AlignCenter
+                          : AlignRight;
+                      return (
+                        <button
+                          key={al}
+                          type="button"
+                          onClick={() => setSubjectAlign(al)}
+                          title={`Align Subject ${al}`}
+                          className={`rounded p-1 transition ${
+                            subjectAlign === al
+                              ? "bg-slate-900 text-white"
+                              : "text-slate-500 hover:text-slate-900"
+                          }`}
+                        >
+                          <Icon className="h-3 w-3" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
               <input
                 type="text"
                 value={subject}
@@ -376,22 +712,219 @@ export function LetterheadComposer({
               />
             </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-1">
+            {/* Letter Body with Full Rich-Text Formatting Toolbar */}
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="font-semibold text-slate-700">
-                  Letter Body
+                  Letter Body (Select text to Bold / Italic / Underline / Resize)
                 </label>
-                <span className="text-[10px] text-slate-400">
-                  Tip: Wrap text in **bold** for emphasis
-                </span>
               </div>
-              <textarea
-                rows={9}
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                placeholder="Type or paste your letter content here... Leave empty to export a clean Blank Letterhead PDF."
-                className="w-full admin-input py-2.5 px-3 text-xs leading-relaxed"
-              />
+
+              {/* Overall Font Size + Line Spacing Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-slate-600">
+                    Base Size:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBaseFontSize((s) => Math.max(8, Math.round((s - 0.5) * 10) / 10))
+                    }
+                    title="Decrease overall font size"
+                    className="rounded-lg border border-slate-200 bg-white p-1 text-slate-700 hover:bg-slate-100 transition"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="min-w-[42px] text-center font-mono text-xs font-bold text-slate-900">
+                    {baseFontSize}pt
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBaseFontSize((s) => Math.min(16, Math.round((s + 0.5) * 10) / 10))
+                    }
+                    title="Increase overall font size"
+                    className="rounded-lg border border-slate-200 bg-white p-1 text-slate-700 hover:bg-slate-100 transition"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-slate-600">
+                    Spacing:
+                  </span>
+                  <select
+                    value={lineSpacing}
+                    onChange={(e) => setLineSpacing(Number(e.target.value))}
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700"
+                  >
+                    <option value={1.4}>Compact (1.4)</option>
+                    <option value={1.65}>Normal (1.65)</option>
+                    <option value={1.9}>Spacious (1.9)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Word-Style Rich Formatting Toolbar */}
+              <div className="rounded-xl border border-slate-200 bg-white overflow-hidden focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 transition">
+                <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50/90 px-2 py-1.5">
+                  {/* Bold / Italic / Underline */}
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => runFormatCommand("bold")}
+                    title="Bold (Ctrl/Cmd + B)"
+                    className="rounded-lg border border-transparent hover:border-slate-200 hover:bg-white p-1.5 text-slate-700 transition"
+                  >
+                    <Bold className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => runFormatCommand("italic")}
+                    title="Italic (Ctrl/Cmd + I)"
+                    className="rounded-lg border border-transparent hover:border-slate-200 hover:bg-white p-1.5 text-slate-700 transition"
+                  >
+                    <Italic className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => runFormatCommand("underline")}
+                    title="Underline (Ctrl/Cmd + U)"
+                    className="rounded-lg border border-transparent hover:border-slate-200 hover:bg-white p-1.5 text-slate-700 transition"
+                  >
+                    <Underline className="h-3.5 w-3.5" />
+                  </button>
+
+                  <span className="mx-0.5 h-4 w-px bg-slate-200" />
+
+                  {/* Selected Text Font Size Dropdown */}
+                  <select
+                    defaultValue=""
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      applySelectionFontSize(e.target.value);
+                      e.target.value = "";
+                    }}
+                    title="Change font size of selected text"
+                    className="rounded-lg border border-slate-200 bg-white px-1.5 py-1 text-[11px] font-semibold text-slate-700"
+                  >
+                    <option value="">Text Size ▾</option>
+                    <option value="8.5pt">Small (8.5pt)</option>
+                    <option value="10pt">Normal (10pt)</option>
+                    <option value="11.5pt">Medium (11.5pt)</option>
+                    <option value="13pt">Large (13pt)</option>
+                    <option value="15pt">Heading (15pt)</option>
+                    <option value="17pt">Title (17pt)</option>
+                  </select>
+
+                  <span className="mx-0.5 h-4 w-px bg-slate-200" />
+
+                  {/* Alignment Controls: Left, Center, Right, Justify */}
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleAlignButton("left")}
+                    title="Align Left"
+                    className={`rounded-lg border p-1.5 transition ${
+                      bodyDefaultAlign === "left"
+                        ? "border-slate-300 bg-white text-blue-600"
+                        : "border-transparent hover:border-slate-200 hover:bg-white text-slate-700"
+                    }`}
+                  >
+                    <AlignLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleAlignButton("center")}
+                    title="Align Center"
+                    className={`rounded-lg border p-1.5 transition ${
+                      bodyDefaultAlign === "center"
+                        ? "border-slate-300 bg-white text-blue-600"
+                        : "border-transparent hover:border-slate-200 hover:bg-white text-slate-700"
+                    }`}
+                  >
+                    <AlignCenter className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleAlignButton("right")}
+                    title="Align Right"
+                    className={`rounded-lg border p-1.5 transition ${
+                      bodyDefaultAlign === "right"
+                        ? "border-slate-300 bg-white text-blue-600"
+                        : "border-transparent hover:border-slate-200 hover:bg-white text-slate-700"
+                    }`}
+                  >
+                    <AlignRight className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleAlignButton("justify")}
+                    title="Justify"
+                    className={`rounded-lg border p-1.5 transition ${
+                      bodyDefaultAlign === "justify"
+                        ? "border-slate-300 bg-white text-blue-600"
+                        : "border-transparent hover:border-slate-200 hover:bg-white text-slate-700"
+                    }`}
+                  >
+                    <AlignJustify className="h-3.5 w-3.5" />
+                  </button>
+
+                  <span className="mx-0.5 h-4 w-px bg-slate-200" />
+
+                  {/* Bullet / Numbered Lists + Clear Format */}
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => runFormatCommand("insertUnorderedList")}
+                    title="Bullet List"
+                    className="rounded-lg border border-transparent hover:border-slate-200 hover:bg-white p-1.5 text-slate-700 transition"
+                  >
+                    <List className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => runFormatCommand("insertOrderedList")}
+                    title="Numbered List"
+                    className="rounded-lg border border-transparent hover:border-slate-200 hover:bg-white p-1.5 text-slate-700 transition"
+                  >
+                    <ListOrdered className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => runFormatCommand("removeFormat")}
+                    title="Clear Selected Formatting"
+                    className="rounded-lg border border-transparent hover:border-slate-200 hover:bg-white p-1.5 text-slate-500 hover:text-rose-600 transition ml-auto"
+                  >
+                    <Eraser className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {/* Live WYSIWYG Editable Area */}
+                <div
+                  ref={editorRef}
+                  contentEditable
+                  suppressContentEditableWarning
+                  onInput={syncFromEditor}
+                  onMouseUp={saveEditorSelection}
+                  onKeyUp={saveEditorSelection}
+                  onBlur={saveEditorSelection}
+                  onPaste={handleEditorPaste}
+                  data-placeholder="Type or paste your letter here... Highlight any text to make it Bold, Italic, Underline, Centered, or resize it. Leave empty for a Blank Letterhead PDF."
+                  className="letterhead-richtext letterhead-editor-box min-h-[210px] max-h-[380px] overflow-y-auto px-3.5 py-3 text-xs text-slate-800 leading-relaxed focus:outline-none"
+                  style={{ textAlign: bodyDefaultAlign }}
+                />
+              </div>
             </div>
           </div>
 
@@ -471,13 +1004,15 @@ export function LetterheadComposer({
 
         {/* Right Live A4 Preview / Printable Sheet */}
         <div className="xl:col-span-7 overflow-x-auto pb-4 print:overflow-visible print:pb-0">
-          <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-slate-500 no-print">
+          <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-slate-500 no-print min-w-[210mm]">
             <span>LIVE A4 PREVIEW (210mm × 297mm)</span>
-            <span className="font-mono text-amber-700">CIN: {cin}</span>
+            <span className="font-mono text-amber-700">
+              Font: {baseFontSize}pt &bull; CIN: {cin}
+            </span>
           </div>
 
           <div
-            className="letterhead-print-sheet mx-auto bg-white text-slate-900 shadow-2xl border border-slate-200 flex flex-col justify-between relative overflow-hidden"
+            className="letterhead-print-sheet bg-white text-slate-900 shadow-2xl border border-slate-200 flex flex-col justify-between relative overflow-hidden"
             style={{
               width: "210mm",
               minHeight: "297mm",
@@ -729,7 +1264,7 @@ export function LetterheadComposer({
                 {showRefDate && (
                   <div
                     className="flex items-center justify-between text-slate-700 font-semibold"
-                    style={{ fontSize: "9.5pt" }}
+                    style={{ fontSize: `${Math.max(8.5, baseFontSize - 0.5)}pt` }}
                   >
                     <div>
                       {refNo ? (
@@ -756,8 +1291,12 @@ export function LetterheadComposer({
 
                 {recipient.trim() && (
                   <div
-                    className="whitespace-pre-line text-slate-800 font-medium leading-relaxed"
-                    style={{ fontSize: "10pt" }}
+                    className="whitespace-pre-line text-slate-800 font-medium"
+                    style={{
+                      fontSize: `${baseFontSize}pt`,
+                      lineHeight: lineSpacing,
+                      textAlign: recipientAlign,
+                    }}
                   >
                     {recipient}
                   </div>
@@ -765,8 +1304,17 @@ export function LetterheadComposer({
 
                 {subject.trim() && (
                   <div
-                    className="font-bold text-slate-950 underline underline-offset-4 decoration-amber-700/60 leading-snug pt-1"
-                    style={{ fontSize: "10.5pt" }}
+                    className={`text-slate-950 leading-snug pt-1 ${
+                      subjectBold ? "font-bold" : "font-semibold"
+                    } ${
+                      subjectUnderline
+                        ? "underline underline-offset-4 decoration-amber-700/60"
+                        : ""
+                    }`}
+                    style={{
+                      fontSize: `${baseFontSize + 0.5}pt`,
+                      textAlign: subjectAlign,
+                    }}
                   >
                     {subject.toUpperCase().startsWith("CERTIFIED")
                       ? subject
@@ -774,22 +1322,16 @@ export function LetterheadComposer({
                   </div>
                 )}
 
-                {paragraphs.length > 0 && (
+                {sanitizedPreviewHtml && (
                   <div
-                    className="space-y-3 text-slate-800 leading-relaxed text-justify"
-                    style={{ fontSize: "10pt" }}
-                  >
-                    {paragraphs.map((para, pIdx) => (
-                      <p key={pIdx} className="whitespace-pre-line">
-                        {para.split("\n").map((line, lIdx, arr) => (
-                          <span key={lIdx}>
-                            {renderFormattedLine(line, lIdx)}
-                            {lIdx < arr.length - 1 ? <br /> : null}
-                          </span>
-                        ))}
-                      </p>
-                    ))}
-                  </div>
+                    className="letterhead-richtext text-slate-800"
+                    style={{
+                      fontSize: `${baseFontSize}pt`,
+                      lineHeight: lineSpacing,
+                      textAlign: bodyDefaultAlign,
+                    }}
+                    dangerouslySetInnerHTML={{ __html: sanitizedPreviewHtml }}
+                  />
                 )}
               </div>
 
@@ -805,7 +1347,10 @@ export function LetterheadComposer({
                         className="flex flex-col items-center justify-center rounded-full border border-dashed border-slate-300 text-center text-slate-400"
                         style={{ width: "30mm", height: "30mm" }}
                       >
-                        <span style={{ fontSize: "7pt" }} className="font-semibold uppercase tracking-wider">
+                        <span
+                          style={{ fontSize: "7pt" }}
+                          className="font-semibold uppercase tracking-wider"
+                        >
                           Company Seal
                         </span>
                       </div>
