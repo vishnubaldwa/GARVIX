@@ -499,3 +499,30 @@ model TermsTemplate {
   updatedAt    DateTime @updatedAt
 }
 
+model OfficialLetter {
+  id               String   @id @default(cuid())
+  refNumber        String   @unique
+  category         String   @default("GENERAL") // GENERAL, BOARD_RESOLUTION, AUTHORIZATION, HR_OFFER, COMPLETION, NOC
+  letterDate       DateTime @default(now())
+  recipient        String?
+  recipientAlign   String   @default("left")
+  subject          String?
+  subjectAlign     String   @default("left")
+  subjectBold      Boolean  @default(true)
+  subjectUnderline Boolean  @default(true)
+  bodyHtml         String   @default("")
+  baseFontSize     Float    @default(10.5)
+  bodyDefaultAlign String   @default("justify")
+  lineSpacing      Float    @default(1.65)
+  showRefDate      Boolean  @default(true)
+  showSignature    Boolean  @default(true)
+  showWatermark    Boolean  @default(true)
+  showStampBox     Boolean  @default(false)
+  signatoryName    String   @default("Vishnu Baldwa")
+  signatoryRole    String   @default("Director / Authorized Signatory")
+  status           String   @default("ISSUED") // DRAFT, ISSUED
+  createdBy        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+

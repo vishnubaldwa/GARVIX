@@ -1,6 +1,11 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { getCompanySettings } from "@/lib/settings";
+import {
+  generateNextLetterRefNumber,
+  serializeOfficialLetter,
+} from "@/lib/official-letters";
 import { LetterheadComposer } from "@/components/admin/LetterheadComposer";
 
 export const dynamic = "force-dynamic";
@@ -14,12 +19,21 @@ export default async function AdminLetterheadPage() {
     redirect("/admin/documents");
   }
 
-  const company = await getCompanySettings();
+  const [company, letterRows, nextRefNumber] = await Promise.all([
+    getCompanySettings(),
+    prisma.officialLetter.findMany({
+      orderBy: [{ letterDate: "desc" }, { createdAt: "desc" }],
+    }),
+    generateNextLetterRefNumber(),
+  ]);
 
   return (
     <LetterheadComposer
       company={company}
       defaultSignatoryName={session.name || "Vishnu Baldwa"}
+      initialLetters={letterRows.map(serializeOfficialLetter)}
+      initialNextRefNumber={nextRefNumber}
+      isSuperAdmin={session.role.toUpperCase() === "SUPER_ADMIN"}
     />
   );
 }

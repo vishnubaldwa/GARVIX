@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
+  AlertCircle,
   AlignCenter,
   AlignJustify,
   AlignLeft,
   AlignRight,
+  Archive,
   Bold,
   Calendar,
+  CheckCircle2,
+  Copy,
+  Edit3,
   Eraser,
+  FilePlus2,
   FileText,
   Hash,
   Italic,
@@ -19,17 +25,21 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  Save,
+  Search,
   Sparkles,
   Stamp,
+  Trash2,
   Underline,
 } from "lucide-react";
 import { CompanySettingsData } from "@/lib/settings";
+import { OfficialLetterRecord } from "@/lib/official-letters";
 
 interface LetterTemplate {
   id: string;
   label: string;
+  category: string;
   showRefDate: boolean;
-  refNo: string;
   recipient: string;
   subject: string;
   subjectAlign: "left" | "center" | "right";
@@ -38,6 +48,33 @@ interface LetterTemplate {
 }
 
 type TextAlignOption = "left" | "center" | "right" | "justify";
+
+const CATEGORY_META: Record<string, { label: string; badge: string }> = {
+  GENERAL: {
+    label: "General Letter",
+    badge: "bg-slate-100 text-slate-700 border-slate-200",
+  },
+  BOARD_RESOLUTION: {
+    label: "Board Resolution",
+    badge: "bg-purple-50 text-purple-700 border-purple-200",
+  },
+  AUTHORIZATION: {
+    label: "Authorization",
+    badge: "bg-blue-50 text-blue-700 border-blue-200",
+  },
+  HR_OFFER: {
+    label: "HR / Offer",
+    badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  },
+  COMPLETION: {
+    label: "Work Completion",
+    badge: "bg-amber-50 text-amber-800 border-amber-200",
+  },
+  NOC: {
+    label: "NOC",
+    badge: "bg-cyan-50 text-cyan-800 border-cyan-200",
+  },
+};
 
 function formatDisplayDate(isoDate: string): string {
   if (!isoDate) return "";
@@ -92,7 +129,6 @@ function sanitizeLetterHtml(dirtyHtml: string): string {
     const el = node as HTMLElement;
     const tag = el.tagName.toUpperCase();
 
-    // Map legacy <font size="..."> produced by execCommand to clean <span>
     if (tag === "FONT") {
       const span = document.createElement("span");
       const sizeAttr = el.getAttribute("size");
@@ -126,7 +162,6 @@ function sanitizeLetterHtml(dirtyHtml: string): string {
 
     const out = document.createElement(tag.toLowerCase());
 
-    // Whitelist safe inline styles only
     const align = el.style.textAlign || el.getAttribute("align") || "";
     if (["left", "center", "right", "justify"].includes(align.toLowerCase())) {
       out.style.textAlign = align.toLowerCase();
@@ -174,8 +209,8 @@ function getTemplates(companyName: string, cin: string): LetterTemplate[] {
     {
       id: "blank",
       label: "Blank Letterhead",
+      category: "GENERAL",
       showRefDate: false,
-      refNo: "",
       recipient: "",
       subject: "",
       subjectAlign: "left",
@@ -185,8 +220,8 @@ function getTemplates(companyName: string, cin: string): LetterTemplate[] {
     {
       id: "board_resolution",
       label: "Board Resolution (MCA / Bank)",
+      category: "BOARD_RESOLUTION",
       showRefDate: true,
-      refNo: "GARVIX/BR/2026-27/01",
       recipient: "",
       subject:
         "CERTIFIED TRUE COPY OF THE RESOLUTION PASSED AT THE MEETING OF THE BOARD OF DIRECTORS",
@@ -197,8 +232,8 @@ function getTemplates(companyName: string, cin: string): LetterTemplate[] {
     {
       id: "authority",
       label: "Authorization Letter",
+      category: "AUTHORIZATION",
       showRefDate: true,
-      refNo: "GARVIX/AUTH/2026-27/01",
       recipient: "To Whomsoever It May Concern,",
       subject: "Letter of Authorization",
       subjectAlign: "left",
@@ -208,8 +243,8 @@ function getTemplates(companyName: string, cin: string): LetterTemplate[] {
     {
       id: "offer",
       label: "Offer / Appointment Letter",
+      category: "HR_OFFER",
       showRefDate: true,
-      refNo: "GARVIX/HR/2026-27/01",
       recipient: "To,\n[Candidate Full Name]\n[Candidate Address / City]",
       subject: "Offer of Employment — [Job Title / Role]",
       subjectAlign: "left",
@@ -219,8 +254,8 @@ function getTemplates(companyName: string, cin: string): LetterTemplate[] {
     {
       id: "completion",
       label: "Work Completion Certificate",
+      category: "COMPLETION",
       showRefDate: true,
-      refNo: "GARVIX/WCC/2026-27/01",
       recipient: "To,\n[Client Company Name]\n[Client Address]",
       subject: "Project Handover & Work Completion Certificate",
       subjectAlign: "left",
@@ -230,8 +265,8 @@ function getTemplates(companyName: string, cin: string): LetterTemplate[] {
     {
       id: "noc",
       label: "No Objection Certificate (NOC)",
+      category: "NOC",
       showRefDate: true,
-      refNo: "GARVIX/NOC/2026-27/01",
       recipient: "To Whomsoever It May Concern,",
       subject: "No Objection Certificate (NOC)",
       subjectAlign: "center",
@@ -244,9 +279,15 @@ function getTemplates(companyName: string, cin: string): LetterTemplate[] {
 export function LetterheadComposer({
   company,
   defaultSignatoryName,
+  initialLetters,
+  initialNextRefNumber,
+  isSuperAdmin,
 }: {
   company: CompanySettingsData;
   defaultSignatoryName: string;
+  initialLetters: OfficialLetterRecord[];
+  initialNextRefNumber: string;
+  isSuperAdmin: boolean;
 }) {
   const companyLegalName =
     company.name && company.name.toUpperCase() !== "GARVIX TECHNOLOGIES"
@@ -268,9 +309,26 @@ export function LetterheadComposer({
   const editorRef = useRef<HTMLDivElement | null>(null);
   const savedRangeRef = useRef<Range | null>(null);
 
+  // Saved archive state
+  const [savedLetters, setSavedLetters] =
+    useState<OfficialLetterRecord[]>(initialLetters);
+  const [nextRefNumber, setNextRefNumber] = useState(initialNextRefNumber);
+  const [editingLetterId, setEditingLetterId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [toastSuccess, setToastSuccess] = useState("");
+  const [toastError, setToastError] = useState("");
+
+  // Archive search & filter
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterCategory, setFilterCategory] = useState("ALL");
+
+  // Composer state
   const [activeTemplateId, setActiveTemplateId] = useState("blank");
-  const [showRefDate, setShowRefDate] = useState(false);
-  const [refNo, setRefNo] = useState("");
+  const [category, setCategory] = useState("GENERAL");
+  const [letterStatus, setLetterStatus] = useState<"ISSUED" | "DRAFT">("ISSUED");
+  const [showRefDate, setShowRefDate] = useState(true);
+  const [refNo, setRefNo] = useState(initialNextRefNumber);
   const [letterDate, setLetterDate] = useState<string>(getTodayIso);
   const [recipient, setRecipient] = useState("");
   const [recipientAlign, setRecipientAlign] = useState<"left" | "center" | "right">("left");
@@ -279,7 +337,7 @@ export function LetterheadComposer({
   const [subjectBold, setSubjectBold] = useState(true);
   const [subjectUnderline, setSubjectUnderline] = useState(true);
   const [bodyHtml, setBodyHtml] = useState("");
-  const [baseFontSize, setBaseFontSize] = useState<number>(10.5); // in pt (8 to 16)
+  const [baseFontSize, setBaseFontSize] = useState<number>(10.5);
   const [bodyDefaultAlign, setBodyDefaultAlign] = useState<TextAlignOption>("justify");
   const [lineSpacing, setLineSpacing] = useState<number>(1.65);
 
@@ -293,13 +351,12 @@ export function LetterheadComposer({
     "Director / Authorized Signatory"
   );
 
-  // Sync editor DOM only when switching templates
-  useEffect(() => {
-    if (editorRef.current && editorRef.current.innerHTML !== bodyHtml) {
-      editorRef.current.innerHTML = bodyHtml;
+  const setEditorHtmlDirect = (html: string) => {
+    setBodyHtml(html);
+    if (editorRef.current) {
+      editorRef.current.innerHTML = html;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTemplateId]);
+  };
 
   const syncFromEditor = () => {
     if (!editorRef.current) return;
@@ -330,17 +387,190 @@ export function LetterheadComposer({
     return true;
   };
 
+  const startNewLetter = () => {
+    setEditingLetterId(null);
+    setActiveTemplateId("blank");
+    setCategory("GENERAL");
+    setLetterStatus("ISSUED");
+    setShowRefDate(true);
+    setRefNo(nextRefNumber);
+    setLetterDate(getTodayIso());
+    setRecipient("");
+    setRecipientAlign("left");
+    setSubject("");
+    setSubjectAlign("left");
+    setSubjectBold(true);
+    setSubjectUnderline(true);
+    setBaseFontSize(10.5);
+    setBodyDefaultAlign("justify");
+    setLineSpacing(1.65);
+    setShowSignature(true);
+    setShowWatermark(true);
+    setShowStampBox(false);
+    setToastError("");
+    setToastSuccess("");
+    setEditorHtmlDirect("");
+  };
+
   const applyTemplate = (tpl: LetterTemplate) => {
     setActiveTemplateId(tpl.id);
+    setCategory(tpl.category);
     setShowRefDate(tpl.showRefDate);
-    setRefNo(tpl.refNo);
+    if (!editingLetterId) {
+      setRefNo(tpl.showRefDate ? nextRefNumber : "");
+    }
     setRecipient(tpl.recipient);
     setSubject(tpl.subject);
     setSubjectAlign(tpl.subjectAlign);
-    setBodyHtml(tpl.bodyHtml);
     setShowSignature(tpl.showSignature);
-    if (editorRef.current) {
-      editorRef.current.innerHTML = tpl.bodyHtml;
+    setEditorHtmlDirect(tpl.bodyHtml);
+    setToastError("");
+  };
+
+  const loadSavedLetterIntoComposer = (
+    letter: OfficialLetterRecord,
+    asDuplicate = false
+  ) => {
+    setEditingLetterId(asDuplicate ? null : letter.id);
+    setActiveTemplateId("");
+    setCategory(letter.category || "GENERAL");
+    setLetterStatus(letter.status === "DRAFT" ? "DRAFT" : "ISSUED");
+    setShowRefDate(letter.showRefDate);
+    setRefNo(asDuplicate ? nextRefNumber : letter.refNumber);
+    setLetterDate(asDuplicate ? getTodayIso() : letter.letterDate);
+    setRecipient(letter.recipient);
+    setRecipientAlign(letter.recipientAlign);
+    setSubject(letter.subject);
+    setSubjectAlign(letter.subjectAlign);
+    setSubjectBold(letter.subjectBold);
+    setSubjectUnderline(letter.subjectUnderline);
+    setBaseFontSize(letter.baseFontSize);
+    setBodyDefaultAlign(letter.bodyDefaultAlign);
+    setLineSpacing(letter.lineSpacing);
+    setShowSignature(letter.showSignature);
+    setShowWatermark(letter.showWatermark);
+    setShowStampBox(letter.showStampBox);
+    setSignatoryName(letter.signatoryName);
+    setSignatoryRole(letter.signatoryRole);
+    setEditorHtmlDirect(letter.bodyHtml);
+    setToastError("");
+    setToastSuccess(
+      asDuplicate
+        ? `Cloned ${letter.refNumber} as new draft (${nextRefNumber}). Click Save Record to store it.`
+        : `Loaded saved letter ${letter.refNumber}.`
+    );
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleSaveRecord = async (printAfterSave = false) => {
+    setSaving(true);
+    setToastError("");
+    setToastSuccess("");
+
+    const liveBodyHtml = editorRef.current
+      ? sanitizeLetterHtml(editorRef.current.innerHTML)
+      : sanitizeLetterHtml(bodyHtml);
+
+    const payload = {
+      refNumber: refNo.trim() || nextRefNumber,
+      category,
+      letterDate,
+      recipient,
+      recipientAlign,
+      subject,
+      subjectAlign,
+      subjectBold,
+      subjectUnderline,
+      bodyHtml: liveBodyHtml,
+      baseFontSize,
+      bodyDefaultAlign,
+      lineSpacing,
+      showRefDate,
+      showSignature,
+      showWatermark,
+      showStampBox,
+      signatoryName,
+      signatoryRole,
+      status: letterStatus,
+    };
+
+    try {
+      const isUpdate = Boolean(editingLetterId);
+      const url = isUpdate
+        ? `/api/admin/letters/${editingLetterId}`
+        : "/api/admin/letters";
+      const res = await fetch(url, {
+        method: isUpdate ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setToastError(data.error || "Failed to save official letter.");
+        setSaving(false);
+        return;
+      }
+
+      const saved: OfficialLetterRecord = data.letter;
+      setEditingLetterId(saved.id);
+      setRefNo(saved.refNumber);
+      if (data.nextRefNumber) {
+        setNextRefNumber(data.nextRefNumber);
+      }
+
+      setSavedLetters((prev) => {
+        const filtered = prev.filter((item) => item.id !== saved.id);
+        return [saved, ...filtered];
+      });
+
+      setToastSuccess(
+        isUpdate
+          ? `Updated saved record ${saved.refNumber} successfully!`
+          : `Saved ${saved.refNumber} to Official Letters Register!`
+      );
+
+      if (printAfterSave) {
+        setTimeout(() => window.print(), 180);
+      }
+    } catch {
+      setToastError("Network error while saving official letter.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteLetter = async (letter: OfficialLetterRecord) => {
+    const ok = window.confirm(
+      `Permanently delete saved letter ${letter.refNumber}${
+        letter.subject ? ` ("${letter.subject}")` : ""
+      }? This cannot be undone.`
+    );
+    if (!ok) return;
+
+    setDeletingId(letter.id);
+    setToastError("");
+    setToastSuccess("");
+
+    try {
+      const res = await fetch(`/api/admin/letters/${letter.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToastError(data.error || "Failed to delete saved letter.");
+        return;
+      }
+
+      setSavedLetters((prev) => prev.filter((item) => item.id !== letter.id));
+      if (editingLetterId === letter.id) {
+        setEditingLetterId(null);
+      }
+      setToastSuccess(`Deleted letter record ${letter.refNumber}.`);
+    } catch {
+      setToastError("Network error while deleting record.");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -361,7 +591,6 @@ export function LetterheadComposer({
     editorRef.current.focus();
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
-      // No text highlighted -> update base font size directly
       const parsed = parseFloat(ptSize);
       if (!Number.isNaN(parsed)) {
         setBaseFontSize(Math.min(16, Math.max(8, parsed)));
@@ -369,7 +598,6 @@ export function LetterheadComposer({
       return;
     }
 
-    // Use execCommand fontSize with a sentinel value, then replace with exact pt span
     try {
       document.execCommand("fontSize", false, "7");
       const fontEls = editorRef.current.querySelectorAll('font[size="7"]');
@@ -428,10 +656,6 @@ export function LetterheadComposer({
     syncFromEditor();
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   const brandWordmark = companyLegalName.split(" ")[0] || "GARVIX";
   const brandRest =
     companyLegalName.split(" ").slice(1).join(" ") ||
@@ -441,6 +665,22 @@ export function LetterheadComposer({
     () => sanitizeLetterHtml(bodyHtml),
     [bodyHtml]
   );
+
+  const filteredLetters = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return savedLetters.filter((l) => {
+      if (filterCategory !== "ALL" && l.category !== filterCategory) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        l.refNumber.toLowerCase().includes(q) ||
+        l.subject.toLowerCase().includes(q) ||
+        l.recipient.toLowerCase().includes(q) ||
+        l.category.toLowerCase().includes(q)
+      );
+    });
+  }, [savedLetters, searchQuery, filterCategory]);
 
   return (
     <div className="space-y-6 print:space-y-0">
@@ -500,36 +740,104 @@ export function LetterheadComposer({
       `}</style>
 
       {/* Top Action Header (Hidden in Print) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <FileText className="h-6 w-6 text-amber-600" />
-            Official Company Letterhead &amp; Composer
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+              <FileText className="h-6 w-6 text-amber-600" />
+              Official Company Letterhead &amp; Register
+            </h1>
+            <a
+              href="#saved-letters-register"
+              className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition"
+            >
+              <Archive className="h-3 w-3" />
+              {savedLetters.length} Saved {savedLetters.length === 1 ? "Record" : "Records"}
+            </a>
+          </div>
           <p className="text-xs text-slate-500 mt-1">
-            Print a blank MCA-compliant GARVIX letterhead PDF or draft, format (Bold / Italic / Underline / Font Size / Alignment) &amp; sign official letters in 1 click.
+            Draft, format, save permanent records with sequential Reference Numbers, and export signed A4 PDFs.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => applyTemplate(templates[0])}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-xs"
+            onClick={startNewLetter}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-xs"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Blank Letterhead
+            <FilePlus2 className="h-3.5 w-3.5 text-blue-600" />
+            New Letter
           </button>
+
           <button
             type="button"
-            onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-bold text-amber-300 shadow-md transition"
+            onClick={() => applyTemplate(templates[0])}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-xs"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Blank Sheet
+          </button>
+
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => handleSaveRecord(false)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition disabled:opacity-60"
+          >
+            <Save className="h-3.5 w-3.5" />
+            {saving
+              ? "Saving..."
+              : editingLetterId
+              ? "Update Record"
+              : "Save Record"}
+          </button>
+
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => handleSaveRecord(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-bold text-amber-300 shadow-md transition disabled:opacity-60"
           >
             <Printer className="h-4 w-4" />
-            Print / Save A4 PDF
+            Save &amp; Print PDF
           </button>
         </div>
       </div>
+
+      {/* Feedback Alerts & Active Record Indicator */}
+      {(toastSuccess || toastError || editingLetterId) && (
+        <div className="space-y-2 no-print">
+          {toastSuccess && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>{toastSuccess}</span>
+            </div>
+          )}
+          {toastError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700 flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+              <span>{toastError}</span>
+            </div>
+          )}
+          {editingLetterId && (
+            <div className="rounded-xl border border-blue-200 bg-blue-50/80 px-4 py-2 text-xs text-blue-900 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Editing saved record{" "}
+                <strong className="font-mono">{refNo}</strong> — click{" "}
+                <b>Update Record</b> to save edits or <b>New Letter</b> to start fresh.
+              </span>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1 rounded-lg bg-white border border-blue-200 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition"
+              >
+                <Printer className="h-3 w-3" /> Print Without Editing
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main Split Grid */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start print:block">
@@ -576,6 +884,41 @@ export function LetterheadComposer({
               </label>
             </div>
 
+            {/* Category & Status Row */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Record Category
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full admin-input py-2 px-3 text-xs font-semibold"
+                >
+                  {Object.entries(CATEGORY_META).map(([key, meta]) => (
+                    <option key={key} value={key}>
+                      {meta.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Record Status
+                </label>
+                <select
+                  value={letterStatus}
+                  onChange={(e) =>
+                    setLetterStatus(e.target.value === "DRAFT" ? "DRAFT" : "ISSUED")
+                  }
+                  className="w-full admin-input py-2 px-3 text-xs font-semibold"
+                >
+                  <option value="ISSUED">Issued (Official)</option>
+                  <option value="DRAFT">Draft (In Progress)</option>
+                </select>
+              </div>
+            </div>
+
             {showRefDate && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -586,7 +929,7 @@ export function LetterheadComposer({
                     type="text"
                     value={refNo}
                     onChange={(e) => setRefNo(e.target.value)}
-                    placeholder="e.g. GARVIX/2026-27/001"
+                    placeholder={nextRefNumber}
                     className="w-full admin-input py-2 px-3 text-xs font-mono"
                   />
                 </div>
@@ -714,11 +1057,9 @@ export function LetterheadComposer({
 
             {/* Letter Body with Full Rich-Text Formatting Toolbar */}
             <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="font-semibold text-slate-700">
-                  Letter Body (Select text to Bold / Italic / Underline / Resize)
-                </label>
-              </div>
+              <label className="block font-semibold text-slate-700">
+                Letter Body (Select text to Bold / Italic / Underline / Resize)
+              </label>
 
               {/* Overall Font Size + Line Spacing Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
@@ -729,7 +1070,9 @@ export function LetterheadComposer({
                   <button
                     type="button"
                     onClick={() =>
-                      setBaseFontSize((s) => Math.max(8, Math.round((s - 0.5) * 10) / 10))
+                      setBaseFontSize((s) =>
+                        Math.max(8, Math.round((s - 0.5) * 10) / 10)
+                      )
                     }
                     title="Decrease overall font size"
                     className="rounded-lg border border-slate-200 bg-white p-1 text-slate-700 hover:bg-slate-100 transition"
@@ -742,7 +1085,9 @@ export function LetterheadComposer({
                   <button
                     type="button"
                     onClick={() =>
-                      setBaseFontSize((s) => Math.min(16, Math.round((s + 0.5) * 10) / 10))
+                      setBaseFontSize((s) =>
+                        Math.min(16, Math.round((s + 0.5) * 10) / 10)
+                      )
                     }
                     title="Increase overall font size"
                     className="rounded-lg border border-slate-200 bg-white p-1 text-slate-700 hover:bg-slate-100 transition"
@@ -770,7 +1115,6 @@ export function LetterheadComposer({
               {/* Word-Style Rich Formatting Toolbar */}
               <div className="rounded-xl border border-slate-200 bg-white overflow-hidden focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 transition">
                 <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50/90 px-2 py-1.5">
-                  {/* Bold / Italic / Underline */}
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
@@ -801,7 +1145,6 @@ export function LetterheadComposer({
 
                   <span className="mx-0.5 h-4 w-px bg-slate-200" />
 
-                  {/* Selected Text Font Size Dropdown */}
                   <select
                     defaultValue=""
                     onMouseDown={(e) => e.stopPropagation()}
@@ -824,7 +1167,6 @@ export function LetterheadComposer({
 
                   <span className="mx-0.5 h-4 w-px bg-slate-200" />
 
-                  {/* Alignment Controls: Left, Center, Right, Justify */}
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
@@ -880,7 +1222,6 @@ export function LetterheadComposer({
 
                   <span className="mx-0.5 h-4 w-px bg-slate-200" />
 
-                  {/* Bullet / Numbered Lists + Clear Format */}
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
@@ -997,7 +1338,7 @@ export function LetterheadComposer({
             )}
 
             <p className="text-[11px] text-slate-500 leading-relaxed bg-amber-50/70 border border-amber-200/70 rounded-lg p-2.5">
-              💡 Click <b>Print / Save A4 PDF</b> → choose <b>Save as PDF</b> (turn <b>Background graphics ON</b> in Chrome print dialog for the gold &amp; obsidian header bars).
+              💡 Click <b>Save &amp; Print PDF</b> to permanently store a record in the register below and open the A4 PDF print dialog (turn <b>Background graphics ON</b>).
             </p>
           </div>
         </div>
@@ -1037,7 +1378,6 @@ export function LetterheadComposer({
                 }}
               />
 
-              {/* Subtle Top-Right Warm Gold Ambient Glow */}
               <div
                 className="pointer-events-none absolute right-0"
                 style={{
@@ -1191,7 +1531,6 @@ export function LetterheadComposer({
                 </div>
               </header>
 
-              {/* Header Divider */}
               <div style={{ padding: "0 16mm" }}>
                 <div
                   style={{
@@ -1209,7 +1548,6 @@ export function LetterheadComposer({
               className="flex-1 relative flex flex-col justify-between"
               style={{ padding: "8mm 18mm 6mm 18mm" }}
             >
-              {/* Subtle Centered GARVIX Emblem Watermark */}
               {showWatermark && (
                 <div
                   className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
@@ -1259,7 +1597,6 @@ export function LetterheadComposer({
                 </div>
               )}
 
-              {/* Letter Text Content */}
               <div className="relative z-10 space-y-4">
                 {showRefDate && (
                   <div
@@ -1335,7 +1672,6 @@ export function LetterheadComposer({
                 )}
               </div>
 
-              {/* Bottom Signature & Optional Company Stamp Row */}
               {(showSignature || showStampBox) && (
                 <div
                   className="relative z-10 mt-10 flex items-end justify-between gap-6 print-avoid-break"
@@ -1470,6 +1806,198 @@ export function LetterheadComposer({
           </div>
         </div>
       </div>
+
+      {/* Saved Official Letters Register (Hidden in Print) */}
+      <section
+        id="saved-letters-register"
+        className="admin-card p-5 sm:p-6 space-y-4 no-print"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-2.5">
+            <Archive className="h-5 w-5 text-blue-600" />
+            <div>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900">
+                Official Letters Register ({savedLetters.length})
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Permanent record of all saved company letters, resolutions, authorizations &amp; NOCs.
+              </p>
+            </div>
+          </div>
+
+          <div className="relative w-full sm:w-72">
+            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search Ref No., subject, recipient..."
+              className="w-full admin-input pl-8 pr-3 py-2 text-xs"
+            />
+          </div>
+        </div>
+
+        {/* Category Filter Pills */}
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setFilterCategory("ALL")}
+            className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+              filterCategory === "ALL"
+                ? "bg-slate-900 text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            All ({savedLetters.length})
+          </button>
+          {Object.entries(CATEGORY_META).map(([key, meta]) => {
+            const count = savedLetters.filter((l) => l.category === key).length;
+            if (count === 0 && filterCategory !== key) return null;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilterCategory(key)}
+                className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                  filterCategory === key
+                    ? "bg-slate-900 text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                {meta.label} ({count})
+              </button>
+            );
+          })}
+        </div>
+
+        {filteredLetters.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 py-10 px-4 text-center">
+            <Archive className="h-7 w-7 text-slate-300 mx-auto mb-2" />
+            <p className="text-xs font-bold text-slate-700">
+              {savedLetters.length === 0
+                ? "No official letters saved yet."
+                : "No letters match your search filter."}
+            </p>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Draft your letter above and click <b>Save Record</b> or <b>Save &amp; Print PDF</b> to keep a permanent record.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="py-2.5 px-3">Ref No. &amp; Date</th>
+                  <th className="py-2.5 px-3">Category</th>
+                  <th className="py-2.5 px-3">Subject &amp; Recipient</th>
+                  <th className="py-2.5 px-3 text-center">Status</th>
+                  <th className="py-2.5 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredLetters.map((letter) => {
+                  const cat = CATEGORY_META[letter.category] || CATEGORY_META.GENERAL;
+                  const isActive = editingLetterId === letter.id;
+                  return (
+                    <tr
+                      key={letter.id}
+                      className={`transition ${
+                        isActive ? "bg-blue-50/60" : "hover:bg-slate-50/80"
+                      }`}
+                    >
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <div className="font-mono font-bold text-blue-700">
+                          {letter.refNumber}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {formatDisplayDate(letter.letterDate)}
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span
+                          className={`inline-block rounded-md border px-2 py-0.5 text-[10px] font-bold ${cat.badge}`}
+                        >
+                          {cat.label}
+                        </span>
+                      </td>
+
+                      <td className="py-3 px-3 max-w-md">
+                        <div className="font-bold text-slate-900 truncate">
+                          {letter.subject || "(No Subject — Custom Letter)"}
+                        </div>
+                        {letter.recipient && (
+                          <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                            {letter.recipient.replace(/\s+/g, " ")}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                            letter.status === "DRAFT"
+                              ? "bg-amber-50 text-amber-700 border border-amber-200"
+                              : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          }`}
+                        >
+                          {letter.status}
+                        </span>
+                      </td>
+
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => loadSavedLetterIntoComposer(letter, false)}
+                            title="Open & Edit Record"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 transition"
+                          >
+                            <Edit3 className="h-3 w-3" /> Open
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => loadSavedLetterIntoComposer(letter, true)}
+                            title="Duplicate with next Ref No."
+                            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:border-slate-300 hover:bg-slate-100 transition"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              loadSavedLetterIntoComposer(letter, false);
+                              setTimeout(() => window.print(), 220);
+                            }}
+                            title="Load & Print A4 PDF"
+                            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-700 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 transition"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                          </button>
+
+                          {isSuperAdmin && (
+                            <button
+                              type="button"
+                              disabled={deletingId === letter.id}
+                              onClick={() => handleDeleteLetter(letter)}
+                              title="Permanently Delete Record (Super Admin Only)"
+                              className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50/70 p-1.5 text-rose-600 hover:bg-rose-100 transition disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
