@@ -149,6 +149,12 @@ const COLLAPSIBLE_GROUPS: NavGroup[] = [
         requiredPermission: "CAN_VIEW_DOCUMENTS",
       },
       {
+        href: "/admin/letterhead",
+        label: "Official Letterhead",
+        icon: FileText,
+        requiredPermission: "CAN_CREATE_QUOTATION",
+      },
+      {
         href: "/admin/challans",
         label: "Delivery Challans",
         icon: Truck,
@@ -274,7 +280,7 @@ function AdminSidebarInner({
   return (
     <>
       {/* Mobile Top Bar */}
-      <div className="md:hidden sticky top-0 z-40 flex items-center justify-between border-b border-black/[0.06] bg-white/85 backdrop-blur-xl px-4 py-3">
+      <div className="md:hidden sticky top-0 z-40 flex items-center justify-between border-b border-black/[0.06] bg-white/85 backdrop-blur-xl px-4 py-3 no-print">
         <Link href="/admin" className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#16171a] border border-[#d8b56c]/25 shadow-sm">
             <GarvixLogoMark className="h-5 w-5" />
@@ -305,7 +311,7 @@ function AdminSidebarInner({
 
       {/* Clean Apple Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 transform border-r border-black/[0.06] bg-[#fbfbfd]/95 backdrop-blur-2xl px-3.5 py-4 transition-transform duration-200 md:static md:translate-x-0 flex flex-col justify-between overflow-y-auto ${
+        className={`no-print fixed inset-y-0 left-0 z-50 w-64 transform border-r border-black/[0.06] bg-[#fbfbfd]/95 backdrop-blur-2xl px-3.5 py-4 transition-transform duration-200 md:static md:translate-x-0 flex flex-col justify-between overflow-y-auto ${
           mobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full md:translate-x-0"
         }`}
       >

@@ -376,6 +376,7 @@ model CompanySetting {
   state               String    @default("Haryana")
   stateCode           String    @default("06")
   gstin               String    @default("06AAACG1234F1Z5")
+  cin                 String?   @default("U62011HR2026PTC152223")
   email               String    @default("contact@garvix.in")
   phone               String    @default("+91 98765 43210")
   address             String    @default("Cyber Hub, Sector 24, Gurugram, Haryana - 122002")

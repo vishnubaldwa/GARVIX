@@ -36,6 +36,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/admin/important-dates": "Important Dates",
   "/admin/purchases": "Vendor Purchases & ITC",
   "/admin/terms": "Terms & Conditions",
+  "/admin/letterhead": "Official Letterhead",
   "/admin/team": "Team & Staff",
   "/admin/roles": "Roles & Permissions",
   "/admin/settings": "Company Settings",
@@ -103,7 +104,7 @@ export function AdminHeader({ session }: { session: AuthSession | null }) {
   const isViewerOnly = session?.role?.toUpperCase() === "DOCUMENT_VIEWER";
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-black/[0.06] bg-white/85 backdrop-blur-xl px-4 sm:px-6">
+    <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between border-b border-black/[0.06] bg-white/85 backdrop-blur-xl px-4 sm:px-6">
       <div className="flex items-center gap-3 min-w-0">
         <span className="text-sm font-semibold text-[#1d1d1f] tracking-tight truncate">
           {currentTitle}
@@ -162,6 +163,12 @@ export function AdminHeader({ session }: { session: AuthSession | null }) {
                     label: "Terms & Conditions",
                     icon: FileText,
                     color: "text-slate-600",
+                  },
+                  {
+                    href: "/admin/letterhead",
+                    label: "Official Letterhead PDF",
+                    icon: FileText,
+                    color: "text-amber-600",
                   },
                 ].map((item) => {
                   const Icon = item.icon;

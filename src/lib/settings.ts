@@ -6,6 +6,7 @@ export interface CompanySettingsData {
   state: string;
   stateCode: string;
   gstin: string;
+  cin?: string | null;
   email: string;
   phone: string;
   address: string;
@@ -55,6 +56,7 @@ function mapSettingsRow(settings: {
   state: string;
   stateCode: string;
   gstin: string;
+  cin: string | null;
   email: string;
   phone: string;
   address: string;
@@ -99,6 +101,7 @@ function mapSettingsRow(settings: {
     state: settings.state,
     stateCode: settings.stateCode,
     gstin: settings.gstin,
+    cin: settings.cin || process.env.NEXT_PUBLIC_COMPANY_CIN || "U62011HR2026PTC152223",
     email: settings.email,
     phone: settings.phone,
     address: settings.address,
@@ -136,6 +139,7 @@ function fallbackEnvSettings(): CompanySettingsData {
     state: process.env.NEXT_PUBLIC_COMPANY_STATE || "Haryana",
     stateCode: process.env.NEXT_PUBLIC_COMPANY_STATE_CODE || "06",
     gstin: process.env.NEXT_PUBLIC_COMPANY_GSTIN || "06AAACG1234F1Z5",
+    cin: process.env.NEXT_PUBLIC_COMPANY_CIN || "U62011HR2026PTC152223",
     email: process.env.NEXT_PUBLIC_COMPANY_EMAIL || "info@garvix.in",
     phone: process.env.NEXT_PUBLIC_COMPANY_PHONE || "+91 98765 43210",
     address:
@@ -260,6 +264,7 @@ export async function updateCompanySettings(
       state: data.state || "Haryana",
       stateCode: data.stateCode || "06",
       gstin: data.gstin || "06AAACG1234F1Z5",
+      cin: data.cin || "U62011HR2026PTC152223",
       email: data.email || "info@garvix.in",
       phone: data.phone || "+91 98765 43210",
       address:

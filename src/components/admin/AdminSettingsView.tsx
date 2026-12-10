@@ -31,6 +31,7 @@ export function AdminSettingsView({
     state: string;
     stateCode: string;
     gstin: string;
+    cin?: string | null;
     email: string;
     phone: string;
     address: string;
@@ -327,7 +328,20 @@ export function AdminSettingsView({
                         const stateCode = gstin.length >= 2 ? gstin.slice(0, 2) : profileData.stateCode;
                         setProfileData({ ...profileData, gstin, stateCode });
                       }}
-                      placeholder="e.g. 06AAACG1234F1Z5"
+                      placeholder="e.g. 06AANCG5453H1ZE"
+                      className="w-full admin-input py-2 px-3 text-xs font-mono uppercase"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1">Company CIN (MCA)</label>
+                    <input
+                      type="text"
+                      value={profileData.cin || ""}
+                      onChange={(e) =>
+                        setProfileData({ ...profileData, cin: e.target.value.toUpperCase() })
+                      }
+                      placeholder="U62011HR2026PTC152223"
                       className="w-full admin-input py-2 px-3 text-xs font-mono uppercase"
                     />
                   </div>
@@ -472,10 +486,15 @@ export function AdminSettingsView({
                 </div>
 
                 <div>
-                  <label className="block text-slate-500 font-semibold mb-1">GSTIN & Home State</label>
+                  <label className="block text-slate-500 font-semibold mb-1">GSTIN, CIN &amp; Home State</label>
                   <div className="font-mono font-bold text-slate-900 text-sm">
                     {profileData.gstin} ({profileData.state} - {profileData.stateCode})
                   </div>
+                  {profileData.cin && (
+                    <div className="font-mono text-[11px] text-slate-500 mt-0.5">
+                      CIN: {profileData.cin}
+                    </div>
+                  )}
                 </div>
 
                 <div>
