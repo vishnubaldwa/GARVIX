@@ -75,8 +75,15 @@ export default async function ClientQuotationPage({ params }: Props) {
 
         {/* Printable Quotation Document Card */}
         <div className="rounded-2xl border border-slate-800 bg-[#0b101c] p-4 sm:p-8 md:p-12 shadow-2xl text-slate-200 print:rounded-none print:border-0 print:bg-white print:p-2 print:shadow-none print:text-slate-900">
+          {/* Centered Document Title */}
+          <div className="text-center pb-3 mb-4 sm:pb-4 sm:mb-6 print:pb-1.5 print:mb-2 border-b border-slate-800/80 print:border-slate-300">
+            <span className="inline-block rounded-md border border-cyan-500/40 bg-cyan-950/40 print:border-blue-700 print:bg-blue-50 px-4 py-1 print:px-4 print:py-0.5 text-sm sm:text-base print:text-xs font-mono font-black tracking-[0.18em] uppercase text-cyan-300 print:text-blue-900">
+              QUOTATION
+            </span>
+          </div>
+
           {/* Header */}
-          <div className="flex flex-col sm:flex-row print:flex-row justify-between items-start gap-4 sm:gap-6 print:gap-4 border-b border-slate-800 print:border-slate-300 pb-5 sm:pb-8 print:pb-3">
+          <div className="flex flex-col sm:flex-row print:flex-row justify-between items-start gap-4 sm:gap-6 print:gap-4 border-b border-slate-800 print:border-slate-300 pb-5 sm:pb-6 print:pb-2.5">
             <div className="space-y-1 print:space-y-0.5 w-full sm:max-w-[65%] print:max-w-[65%]">
               <div className="flex items-center gap-2">
                 <div className="flex h-9 w-9 print:h-8 print:w-8 items-center justify-center rounded-lg bg-[#16171a] border border-[#d8b56c]/40 shrink-0">
@@ -101,10 +108,10 @@ export default async function ClientQuotationPage({ params }: Props) {
             </div>
 
             <div className="text-left sm:text-right print:text-right space-y-1 print:space-y-0.5 shrink-0">
-              <span className="inline-block rounded-md border border-cyan-500/40 bg-cyan-950/40 print:border-blue-600 print:bg-blue-50 px-3 py-1 print:px-2.5 print:py-0.5 text-xs print:text-[11px] font-mono font-bold text-cyan-300 print:text-blue-800">
-                PROPOSAL / QUOTATION
-              </span>
-              <p className="text-sm print:text-xs font-bold text-white print:text-slate-900 mt-2 print:mt-1 font-mono">
+              <p className="text-[10px] print:text-[9px] font-bold uppercase tracking-wider text-slate-500 print:text-slate-500">
+                Quotation No.
+              </p>
+              <p className="text-sm print:text-xs font-bold text-white print:text-slate-900 font-mono">
                 {quotation.quoteNumber}
               </p>
               <p className="text-xs print:text-[10.5px] text-slate-400 print:text-slate-700">
