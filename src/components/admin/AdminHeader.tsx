@@ -2,28 +2,43 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { AuthSession } from "@/lib/auth";
-import { ExternalLink, LogOut, User } from "lucide-react";
+import {
+  ChevronDown,
+  ExternalLink,
+  FileCheck2,
+  FileSpreadsheet,
+  FileText,
+  LogOut,
+  Package,
+  Plus,
+  Receipt,
+  User,
+  Building2,
+} from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const PAGE_TITLES: Record<string, string> = {
-  "/admin": "Overview",
+  "/admin": "Dashboard",
   "/admin/documents": "Company Vault & Docs",
-  "/admin/clients": "Parties & Clients",
-  "/admin/quotations": "Quotations & Proposals",
-  "/admin/leads": "Website Leads & CRM",
+  "/admin/clients": "Clients",
+  "/admin/quotations": "Quotations",
+  "/admin/leads": "Website Leads",
+  "/admin/website-clients": "Website Logos (garvix.in)",
   "/admin/invoices": "Invoices & Proforma",
-  "/admin/outstanding": "Outstanding & Payments",
-  "/admin/challans": "Delivery Challans & E-Way",
-  "/admin/inventory": "Hardware & Products",
+  "/admin/outstanding": "Outstanding Dues",
+  "/admin/challans": "Delivery Challans",
+  "/admin/inventory": "Products & Services",
   "/admin/inventory/serials": "Serial & IMEI Tracker",
   "/admin/amc": "AMC Support Contracts",
   "/admin/expenses": "Business Expenses",
   "/admin/gst-returns": "1-Click CA Return",
+  "/admin/important-dates": "Important Dates",
   "/admin/purchases": "Vendor Purchases & ITC",
-  "/admin/team": "Team & Staff Management",
+  "/admin/terms": "Terms & Conditions",
+  "/admin/team": "Team & Staff",
   "/admin/roles": "Roles & Permissions",
-  "/admin/settings": "Settings & Profile",
+  "/admin/settings": "Company Settings",
   "/admin/audit": "Audit Security Logs",
 };
 
@@ -31,6 +46,18 @@ export function AdminHeader({ session }: { session: AuthSession | null }) {
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setQuickOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
 
   if (pathname === "/admin/login") {
     return null;
@@ -73,26 +100,94 @@ export function AdminHeader({ session }: { session: AuthSession | null }) {
     )?.[1] ||
     "GARVIX ERP";
 
+  const isViewerOnly = session?.role?.toUpperCase() === "DOCUMENT_VIEWER";
+
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-black/[0.06] bg-white/80 backdrop-blur-xl px-4 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-black/[0.06] bg-white/85 backdrop-blur-xl px-4 sm:px-6">
       <div className="flex items-center gap-3 min-w-0">
         <span className="text-sm font-semibold text-[#1d1d1f] tracking-tight truncate">
           {currentTitle}
         </span>
-        <span className="hidden md:inline text-black/15">•</span>
-        <span className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-[#f5f5f7] border border-black/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-[#424245]">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-          Haryana (06) Auto GST
-        </span>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
+        {/* Global + Quick Create Menu */}
+        {session && !isViewerOnly && (
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setQuickOpen((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-full bg-[#0071e3] hover:bg-[#0077ed] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>New</span>
+              <ChevronDown className="h-3 w-3 opacity-80" />
+            </button>
+
+            {quickOpen && (
+              <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-black/[0.08] bg-white p-1.5 shadow-xl z-50">
+                {[
+                  {
+                    href: "/admin/quotations/create",
+                    label: "New Quotation",
+                    icon: FileSpreadsheet,
+                    color: "text-[#0071e3]",
+                  },
+                  {
+                    href: "/admin/invoices/create?type=PROFORMA_INVOICE",
+                    label: "New Proforma (PI)",
+                    icon: FileCheck2,
+                    color: "text-amber-600",
+                  },
+                  {
+                    href: "/admin/invoices/create?type=TAX_INVOICE",
+                    label: "New Tax Invoice",
+                    icon: Receipt,
+                    color: "text-emerald-600",
+                  },
+                  {
+                    href: "/admin/clients",
+                    label: "Add / Manage Clients",
+                    icon: Building2,
+                    color: "text-indigo-600",
+                  },
+                  {
+                    href: "/admin/inventory",
+                    label: "Add / Manage Products",
+                    icon: Package,
+                    color: "text-purple-600",
+                  },
+                  {
+                    href: "/admin/terms",
+                    label: "Terms & Conditions",
+                    icon: FileText,
+                    color: "text-slate-600",
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setQuickOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#1d1d1f] hover:bg-[#f5f5f7] transition"
+                    >
+                      <Icon className={`h-3.5 w-3.5 ${item.color}`} />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
         <Link
           href="/"
           target="_blank"
           className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white hover:bg-[#f5f5f7] px-3 py-1.5 text-xs font-medium text-[#1d1d1f] transition"
         >
-          <span className="hidden sm:inline">View Site</span>
+          <span className="hidden sm:inline">Site</span>
           <ExternalLink className="h-3 w-3 text-[#86868b]" />
         </Link>
 
@@ -104,7 +199,7 @@ export function AdminHeader({ session }: { session: AuthSession | null }) {
               title="Account Settings"
             >
               <User className="h-3.5 w-3.5 text-[#86868b]" />
-              <span className="truncate max-w-[110px] font-medium">
+              <span className="hidden sm:inline truncate max-w-[100px] font-medium">
                 {session.name || session.username}
               </span>
               <span
@@ -119,11 +214,11 @@ export function AdminHeader({ session }: { session: AuthSession | null }) {
             <button
               onClick={handleLogout}
               disabled={loggingOut}
-              className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 px-3 py-1.5 text-xs font-medium text-[#424245] transition disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 p-1.5 sm:px-3 sm:py-1.5 text-xs font-medium text-[#424245] transition disabled:opacity-50"
               title="Sign Out"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Sign Out</span>
+              <span className="hidden lg:inline">Sign Out</span>
             </button>
           </div>
         )}

@@ -8,24 +8,18 @@ import Link from "next/link";
 import { ClientCreateModal } from "./ClientCreateModal";
 import { ProductCreateModal } from "./ProductCreateModal";
 
-const TERMS_TEMPLATES = {
-  SOFTWARE: `1. 50% Advance with official Purchase Order, 50% on UAT sign-off.
-2. 30-Day complimentary post-deployment bug fixing support.
-3. Hosting and third-party API costs billed on actuals.
-4. Subject to Haryana Jurisdiction.`,
-  HARDWARE: `1. 100% Payment against delivery / 50% Advance & balance on installation.
-2. 1-Year Comprehensive Manufacturer Warranty.
-3. Physical damage, liquid spillage, or power surge not covered under warranty.
-4. Subject to Haryana Jurisdiction.`,
-  AMC: `1. 100% Advance payment for the annual contract period.
-2. Includes scheduled preventive maintenance visits and unlimited remote ticket support.
-3. Hardware component replacements billed separately.
-4. Subject to Haryana Jurisdiction.`,
-  GENERAL: `1. 50% Advance along with order confirmation, balance upon completion.
+interface TermsOption {
+  id: string;
+  title: string;
+  category: string;
+  content: string;
+  isDefault: boolean;
+}
+
+const FALLBACK_TERMS = `1. 50% Advance along with order confirmation, balance upon completion.
 2. Taxes as applicable (18% GST).
 3. Invoices due within 7 days of generation.
-4. Subject to Haryana Jurisdiction.`,
-};
+4. Subject to Haryana Jurisdiction.`;
 
 interface CustomerOption {
   id: string;
@@ -45,17 +39,23 @@ interface ProductOption {
 export function QuotationCreateForm({
   customers,
   products,
+  templates = [],
 }: {
   customers: CustomerOption[];
   products: ProductOption[];
+  templates?: TermsOption[];
 }) {
   const router = useRouter();
+  const defaultTemplate =
+    templates.find((t) => t.isDefault) || templates[0] || null;
   const [customerList, setCustomerList] = useState<CustomerOption[]>(customers);
   const [productList, setProductList] = useState<ProductOption[]>(products);
   const [customerId, setCustomerId] = useState(customers[0]?.id || "");
   const [validUntilDays, setValidUntilDays] = useState(15);
-  const [selectedTemplate, setSelectedTemplate] = useState("GENERAL");
-  const [terms, setTerms] = useState(TERMS_TEMPLATES.GENERAL);
+  const [selectedTemplateId, setSelectedTemplateId] = useState(
+    defaultTemplate?.id || ""
+  );
+  const [terms, setTerms] = useState(defaultTemplate?.content || FALLBACK_TERMS);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -359,29 +359,62 @@ export function QuotationCreateForm({
       {/* Terms Card */}
       <div className="admin-card p-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Terms & Conditions</h3>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-slate-500 font-medium">Load Template:</span>
-            <select
-              value={selectedTemplate}
-              onChange={(e) => {
-                const key = e.target.value as keyof typeof TERMS_TEMPLATES;
-                setSelectedTemplate(key);
-                if (TERMS_TEMPLATES[key]) {
-                  setTerms(TERMS_TEMPLATES[key]);
-                }
-              }}
-              className="admin-input py-1 px-2.5 text-xs font-semibold text-slate-700 bg-white"
+            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Terms &amp; Conditions</h3>
+            <Link
+              href="/admin/terms"
+              target="_blank"
+              className="text-[11px] font-semibold text-blue-600 hover:underline"
             >
-              <option value="GENERAL">📄 General Trading & Service</option>
-              <option value="SOFTWARE">💻 Software / Web Application</option>
-              <option value="HARDWARE">🖥️ Hardware & RFID Equipment</option>
-              <option value="AMC">🛠️ Annual Maintenance Contract (AMC)</option>
-            </select>
+              Manage →
+            </Link>
           </div>
+          {templates.length > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-slate-500 font-medium">Load Template:</span>
+              <select
+                value={selectedTemplateId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setSelectedTemplateId(id);
+                  const found = templates.find((t) => t.id === id);
+                  if (found) setTerms(found.content);
+                }}
+                className="admin-input py-1.5 px-3 text-xs font-semibold text-slate-800 bg-white max-w-xs"
+              >
+                <optgroup label="New Development">
+                  {templates
+                    .filter((t) => t.category === "DEVELOPMENT")
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
+                    ))}
+                </optgroup>
+                <optgroup label="Modifications & Upgrades">
+                  {templates
+                    .filter((t) => t.category === "MODIFICATION")
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
+                    ))}
+                </optgroup>
+                <optgroup label="Hardware, AMC & General">
+                  {templates
+                    .filter((t) => t.category === "HARDWARE_GENERAL")
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
+                    ))}
+                </optgroup>
+              </select>
+            </div>
+          )}
         </div>
         <textarea
-          rows={4}
+          rows={6}
           value={terms}
           onChange={(e) => setTerms(e.target.value)}
           className="w-full admin-input p-3 text-xs leading-relaxed font-mono"

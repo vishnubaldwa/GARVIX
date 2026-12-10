@@ -12,6 +12,7 @@ import '../../dashboard/view_models/dashboard_view_model.dart';
 import '../../dashboard/views/dashboard_screen.dart';
 import '../../leads/view_models/leads_view_model.dart';
 import '../../modules/views/modules_hub_screen.dart';
+import '../../operations/views/inventory_screen.dart';
 import '../../settings/views/account_screen.dart';
 import '../../team/view_models/team_view_model.dart';
 import '../../vault/view_models/vault_view_model.dart';
@@ -124,9 +125,9 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     tabs.add(
       _NavTab(
         key: 'overview',
-        label: 'Overview',
-        icon: Icons.grid_view_outlined,
-        selectedIcon: Icons.grid_view_rounded,
+        label: 'Home',
+        icon: Icons.home_outlined,
+        selectedIcon: Icons.home_rounded,
         page: DashboardScreen(
           viewModel: _dashboardVm,
           user: widget.user,
@@ -139,21 +140,6 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
         ),
       ),
     );
-
-    if (widget.user.canViewVault) {
-      tabs.add(
-        _NavTab(
-          key: 'vault',
-          label: 'Vault',
-          icon: Icons.folder_shared_outlined,
-          selectedIcon: Icons.folder_shared_rounded,
-          page: VaultScreen(
-            viewModel: _vaultVm,
-            user: widget.user,
-          ),
-        ),
-      );
-    }
 
     if (widget.user.canViewBilling) {
       tabs.add(
@@ -171,10 +157,39 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
       );
     }
 
+    if (widget.user.canViewInventory) {
+      tabs.add(
+        _NavTab(
+          key: 'products',
+          label: 'Products',
+          icon: Icons.inventory_2_outlined,
+          selectedIcon: Icons.inventory_2_rounded,
+          page: InventoryScreen(
+            erpRepository: widget.erpRepository,
+            user: widget.user,
+            initialTab: 0,
+          ),
+        ),
+      );
+    } else if (widget.user.canViewVault) {
+      tabs.add(
+        _NavTab(
+          key: 'vault',
+          label: 'Vault',
+          icon: Icons.folder_shared_outlined,
+          selectedIcon: Icons.folder_shared_rounded,
+          page: VaultScreen(
+            viewModel: _vaultVm,
+            user: widget.user,
+          ),
+        ),
+      );
+    }
+
     tabs.add(
       _NavTab(
         key: 'modules',
-        label: 'Modules',
+        label: 'More',
         icon: Icons.apps_outlined,
         selectedIcon: Icons.apps_rounded,
         page: ModulesHubScreen(
@@ -208,6 +223,24 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   }
 
   void _selectTabByKey(String key) {
+    if (key == 'vault') {
+      final tabs = _buildTabs();
+      final idx = tabs.indexWhere((t) => t.key == 'vault');
+      if (idx != -1) {
+        setState(() => _currentIndex = idx);
+      } else if (widget.user.canViewVault) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => VaultScreen(
+              viewModel: _vaultVm,
+              user: widget.user,
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
     String targetKey = key;
     if (key == 'invoices' || key == 'billing') {
       targetKey = 'billing';

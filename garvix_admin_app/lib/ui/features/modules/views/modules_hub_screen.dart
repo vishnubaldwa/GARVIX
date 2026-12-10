@@ -15,6 +15,7 @@ import '../../operations/views/amc_screen.dart';
 import '../../operations/views/challans_screen.dart';
 import '../../operations/views/important_dates_screen.dart';
 import '../../operations/views/inventory_screen.dart';
+import '../../operations/views/terms_templates_screen.dart';
 import '../../operations/views/website_clients_screen.dart';
 import '../../settings/views/audit_logs_screen.dart';
 import '../../settings/views/settings_screen.dart';
@@ -157,6 +158,21 @@ class ModulesHubScreen extends StatelessWidget {
         ),
       );
     }
+    if (user.canCreateQuotation || user.canManageInvoices || user.canManageSettings) {
+      salesItems.add(
+        _ModuleItem(
+          title: 'Terms & Conditions Templates',
+          subtitle: 'Manage 11 Dev, Mod & Hardware templates (1-tap fill)',
+          icon: Icons.article_outlined,
+          color: const Color(0xFF7C3AED),
+          bgColor: const Color(0xFFF3E8FF),
+          onTap: () => _push(
+            context,
+            TermsTemplatesScreen(erpRepository: erpRepository, user: user),
+          ),
+        ),
+      );
+    }
     if (user.canCreateClient || user.canManageSettings) {
       salesItems.add(
         _ModuleItem(
@@ -191,6 +207,29 @@ class ModulesHubScreen extends StatelessWidget {
       );
     }
     if (user.canManageInvoices) {
+      billingItems.add(
+        _ModuleItem(
+          title: 'New Proforma Invoice (PI)',
+          subtitle: 'Advance invoice — 1-tap upgrade to GST Tax Invoice',
+          icon: Icons.assignment_outlined,
+          color: AppleColors.amber,
+          bgColor: AppleColors.amberSoft,
+          onTap: () async {
+            final created = await Navigator.of(context).push<bool>(
+              MaterialPageRoute<bool>(
+                builder: (_) => CreateBillingDocumentScreen(
+                  viewModel: billingViewModel,
+                  isInvoice: true,
+                  initialInvoiceType: 'PROFORMA_INVOICE',
+                ),
+              ),
+            );
+            if (created == true) {
+              onNavigateTab('invoices');
+            }
+          },
+        ),
+      );
       billingItems.add(
         _ModuleItem(
           title: 'New GST Tax Invoice',

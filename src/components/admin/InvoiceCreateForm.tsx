@@ -3,9 +3,18 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatINR, HARYANA_STATE_CODE } from "@/lib/gst";
-import { Plus, Trash2, ArrowLeft, Receipt, Truck } from "lucide-react";
+import { Plus, Trash2, ArrowLeft, Receipt, Truck, ChevronDown, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { ClientCreateModal } from "./ClientCreateModal";
+import { ProductCreateModal } from "./ProductCreateModal";
+
+interface TermsOption {
+  id: string;
+  title: string;
+  category: string;
+  content: string;
+  isDefault: boolean;
+}
 
 interface CustomerOption {
   id: string;
@@ -25,21 +34,33 @@ interface ProductOption {
 export function InvoiceCreateForm({
   customers,
   products,
+  initialType = "TAX_INVOICE",
+  templates = [],
 }: {
   customers: CustomerOption[];
   products: ProductOption[];
+  initialType?: string;
+  templates?: TermsOption[];
 }) {
   const router = useRouter();
+  const defaultTemplate =
+    templates.find((t) => t.isDefault) || templates[0] || null;
   const [customerList, setCustomerList] = useState<CustomerOption[]>(customers);
+  const [productList, setProductList] = useState<ProductOption[]>(products);
   const [customerId, setCustomerId] = useState(customers[0]?.id || "");
-  const [invoiceType, setInvoiceType] = useState("TAX_INVOICE");
+  const [invoiceType, setInvoiceType] = useState(initialType);
+  const [showEway, setShowEway] = useState(false);
   const [ewayBillNo, setEwayBillNo] = useState("");
   const [transporterId, setTransporterId] = useState("");
   const [transporterName, setTransporterName] = useState("");
   const [vehicleNo, setVehicleNo] = useState("");
   const [lrNo, setLrNo] = useState("");
+  const [selectedTemplateId, setSelectedTemplateId] = useState(
+    defaultTemplate?.id || ""
+  );
   const [terms, setTerms] = useState(
-    "1. Goods once sold will not be taken back.\n2. 1-Year Comprehensive Warranty.\n3. Haryana Jurisdiction."
+    defaultTemplate?.content ||
+      "1. Goods once sold will not be taken back.\n2. 1-Year Comprehensive Warranty.\n3. Haryana Jurisdiction."
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -68,7 +89,7 @@ export function InvoiceCreateForm({
   ]);
 
   const handleProductSelect = (index: number, pId: string) => {
-    const prod = products.find((p) => p.id === pId);
+    const prod = productList.find((p) => p.id === pId);
     if (!prod) return;
     const newItems = [...items];
     newItems[index] = {
@@ -235,13 +256,25 @@ export function InvoiceCreateForm({
         </div>
       </div>
 
-      {/* E-Way Bill & Transportation Details */}
-      <div className="admin-card p-6 space-y-4">
-        <div className="flex items-center gap-2 text-slate-800 text-xs font-bold uppercase">
-          <Truck className="h-4 w-4 text-blue-600" />
-          <span>E-Way Bill & Transporter Information (Required if Goods &gt; ₹50,000)</span>
-        </div>
+      {/* E-Way Bill & Transportation Details (Collapsible) */}
+      <div className="admin-card p-5 space-y-4">
+        <button
+          type="button"
+          onClick={() => setShowEway((v) => !v)}
+          className="flex w-full items-center justify-between text-slate-800 text-xs font-bold uppercase"
+        >
+          <span className="flex items-center gap-2">
+            <Truck className="h-4 w-4 text-blue-600" />
+            <span>E-Way Bill &amp; Transport Details (Optional — Hardware &gt; ₹50k)</span>
+          </span>
+          {showEway ? (
+            <ChevronDown className="h-4 w-4 text-slate-400" />
+          ) : (
+            <ChevronRight className="h-4 w-4 text-slate-400" />
+          )}
+        </button>
 
+        {showEway && (
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
           <div>
             <label className="block text-slate-600 mb-1 font-medium">E-Way Bill No.</label>
@@ -287,19 +320,29 @@ export function InvoiceCreateForm({
             />
           </div>
         </div>
+        )}
       </div>
 
       {/* Line Items & Attached Serials */}
       <div className="admin-card p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Line Items & Serial Numbers</h3>
-          <button
-            type="button"
-            onClick={addItemRow}
-            className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-semibold"
-          >
-            <Plus className="h-4 w-4" /> Add Item Row
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Line Items &amp; Services</h3>
+          <div className="flex items-center gap-3">
+            <ProductCreateModal
+              buttonLabel="+ New Product / Service"
+              buttonClassName="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-semibold"
+              onCreated={(newProd) => {
+                setProductList((prev) => [newProd, ...prev]);
+              }}
+            />
+            <button
+              type="button"
+              onClick={addItemRow}
+              className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-semibold"
+            >
+              <Plus className="h-4 w-4" /> Add Item Row
+            </button>
+          </div>
         </div>
 
         <div className="space-y-3">
@@ -309,14 +352,14 @@ export function InvoiceCreateForm({
               className="grid grid-cols-12 gap-3 items-center rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs"
             >
               <div className="col-span-12 sm:col-span-3">
-                <label className="block text-[10px] text-slate-500 mb-1">Product</label>
+                <label className="block text-[10px] text-slate-500 mb-1">Product / Service</label>
                 <select
                   value={item.productId}
                   onChange={(e) => handleProductSelect(idx, e.target.value)}
                   className="w-full admin-input py-1.5 px-2 text-xs"
                 >
                   <option value="">-- Custom Item --</option>
-                  {products.map((p) => (
+                  {productList.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
@@ -419,12 +462,68 @@ export function InvoiceCreateForm({
 
       {/* Terms */}
       <div className="admin-card p-6 space-y-3">
-        <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">Invoice Terms & Conditions</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+              Invoice Terms &amp; Conditions
+            </h3>
+            <Link
+              href="/admin/terms"
+              target="_blank"
+              className="text-[11px] font-semibold text-blue-600 hover:underline"
+            >
+              Manage →
+            </Link>
+          </div>
+          {templates.length > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-slate-500 font-medium">Load Template:</span>
+              <select
+                value={selectedTemplateId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setSelectedTemplateId(id);
+                  const found = templates.find((t) => t.id === id);
+                  if (found) setTerms(found.content);
+                }}
+                className="admin-input py-1.5 px-3 text-xs font-semibold text-slate-800 bg-white max-w-xs"
+              >
+                <optgroup label="New Development">
+                  {templates
+                    .filter((t) => t.category === "DEVELOPMENT")
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
+                    ))}
+                </optgroup>
+                <optgroup label="Modifications & Upgrades">
+                  {templates
+                    .filter((t) => t.category === "MODIFICATION")
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
+                    ))}
+                </optgroup>
+                <optgroup label="Hardware, AMC & General">
+                  {templates
+                    .filter((t) => t.category === "HARDWARE_GENERAL")
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
+                    ))}
+                </optgroup>
+              </select>
+            </div>
+          )}
+        </div>
         <textarea
-          rows={3}
+          rows={5}
           value={terms}
           onChange={(e) => setTerms(e.target.value)}
-          className="w-full admin-input p-3 text-xs leading-relaxed"
+          className="w-full admin-input p-3 text-xs leading-relaxed font-mono"
         ></textarea>
       </div>
     </form>

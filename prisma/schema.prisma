@@ -481,3 +481,15 @@ model VaultShareLink {
   createdAt    DateTime  @default(now())
 }
 
+model TermsTemplate {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  title        String
+  category     String   @default("DEVELOPMENT") // DEVELOPMENT, MODIFICATION, HARDWARE_GENERAL
+  content      String
+  isDefault    Boolean  @default(false)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+

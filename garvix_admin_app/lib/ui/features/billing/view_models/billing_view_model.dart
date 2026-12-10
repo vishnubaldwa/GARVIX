@@ -32,6 +32,9 @@ class BillingViewModel extends ChangeNotifier {
   List<ProductItem> _products = const [];
   List<ProductItem> get products => _products;
 
+  List<TermsTemplateItem> _termsTemplates = const [];
+  List<TermsTemplateItem> get termsTemplates => _termsTemplates;
+
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
@@ -72,11 +75,13 @@ class BillingViewModel extends ChangeNotifier {
           return _clients;
         }),
         _erpRepository.fetchProducts().catchError((_) => _products),
+        _erpRepository.fetchTermsTemplates().catchError((_) => _termsTemplates),
       ]);
       _invoices = results[0] as List<InvoiceItem>;
       _quotations = results[1] as List<QuotationItem>;
       _clients = results[2] as List<ClientItem>;
       _products = results[3] as List<ProductItem>;
+      _termsTemplates = results[4] as List<TermsTemplateItem>;
     } catch (e) {
       _error = e.toString();
     } finally {
@@ -107,6 +112,40 @@ class BillingViewModel extends ChangeNotifier {
         state: state,
         stateCode: stateCode,
         billingAddress: billingAddress,
+      );
+      await loadAll();
+    } finally {
+      _isMutating = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> createProduct({
+    required String name,
+    required String sku,
+    required String category,
+    required String hsnCode,
+    String? description,
+    double purchasePrice = 0,
+    required double sellingPrice,
+    String unit = 'PCS',
+    int currentStock = 0,
+    int minStockAlert = 0,
+  }) async {
+    _isMutating = true;
+    notifyListeners();
+    try {
+      await _erpRepository.createProduct(
+        name: name,
+        sku: sku,
+        category: category,
+        hsnCode: hsnCode,
+        description: description,
+        purchasePrice: purchasePrice,
+        sellingPrice: sellingPrice,
+        unit: unit,
+        currentStock: currentStock,
+        minStockAlert: minStockAlert,
       );
       await loadAll();
     } finally {

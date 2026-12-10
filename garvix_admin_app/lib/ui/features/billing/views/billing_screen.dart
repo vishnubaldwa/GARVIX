@@ -28,6 +28,8 @@ class BillingScreen extends StatefulWidget {
 
 class _BillingScreenState extends State<BillingScreen> {
   int _tab = 0; // 0: Invoices, 1: Quotes, 2: Clients
+  String _invoiceFilter = 'ALL'; // ALL, PI, TAX, UNPAID
+  final _searchCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -43,6 +45,7 @@ class _BillingScreenState extends State<BillingScreen> {
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
     widget.tabNotifier?.removeListener(_onExternalTabChange);
     super.dispose();
   }
@@ -69,12 +72,16 @@ class _BillingScreenState extends State<BillingScreen> {
     }
   }
 
-  Future<void> _openCreateDocument({required bool isInvoice}) async {
+  Future<void> _openCreateDocument({
+    required bool isInvoice,
+    String initialInvoiceType = 'TAX_INVOICE',
+  }) async {
     final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => CreateBillingDocumentScreen(
           viewModel: widget.viewModel,
           isInvoice: isInvoice,
+          initialInvoiceType: initialInvoiceType,
         ),
       ),
     );
@@ -86,14 +93,121 @@ class _BillingScreenState extends State<BillingScreen> {
     }
   }
 
+  Future<void> _showNewInvoiceChooser() async {
+    if (_invoiceFilter == 'PI') {
+      await _openCreateDocument(
+        isInvoice: true,
+        initialInvoiceType: 'PROFORMA_INVOICE',
+      );
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppleColors.border,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Create Document',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: const BorderSide(color: AppleColors.border),
+              ),
+              leading: Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: AppleColors.amberSoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.assignment_outlined,
+                  color: AppleColors.amber,
+                ),
+              ),
+              title: const Text(
+                'Proforma Invoice (PI)',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+              ),
+              subtitle: const Text(
+                'Advance invoice — upgrade to Tax Invoice later in 1 tap',
+                style: TextStyle(fontSize: 12),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _openCreateDocument(
+                  isInvoice: true,
+                  initialInvoiceType: 'PROFORMA_INVOICE',
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: const BorderSide(color: AppleColors.border),
+              ),
+              leading: Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: AppleColors.blueSoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.receipt_long_rounded,
+                  color: AppleColors.blue,
+                ),
+              ),
+              title: const Text(
+                'GST Tax Invoice',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+              ),
+              subtitle: const Text(
+                'Official GST invoice with Dynamic UPI QR',
+                style: TextStyle(fontSize: 12),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _openCreateDocument(
+                  isInvoice: true,
+                  initialInvoiceType: 'TAX_INVOICE',
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget? _buildFab() {
     if (_tab == 0 && widget.user.canManageInvoices) {
       return FloatingActionButton.extended(
-        onPressed: () => _openCreateDocument(isInvoice: true),
+        onPressed: _showNewInvoiceChooser,
         backgroundColor: AppleColors.blue,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('New Invoice'),
+        label: Text(_invoiceFilter == 'PI' ? 'New Proforma' : 'New Invoice'),
       );
     }
     if (_tab == 1 && widget.user.canCreateQuotation) {
@@ -172,6 +286,73 @@ class _BillingScreenState extends State<BillingScreen> {
                   ),
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: _tab == 0
+                        ? 'Search invoice # or client...'
+                        : _tab == 1
+                            ? 'Search quotation # or client...'
+                            : 'Search client name, phone or GSTIN...',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                    isDense: true,
+                    suffixIcon: _searchCtrl.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() {});
+                            },
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+              if (_tab == 0)
+                SizedBox(
+                  height: 38,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      for (final chip in [
+                        ('ALL', 'All (${widget.viewModel.invoices.length})'),
+                        (
+                          'PI',
+                          'Proforma / PI (${widget.viewModel.invoices.where((i) => i.type.toUpperCase() == 'PROFORMA_INVOICE').length})',
+                        ),
+                        (
+                          'TAX',
+                          'Tax (${widget.viewModel.invoices.where((i) => i.type.toUpperCase() != 'PROFORMA_INVOICE').length})',
+                        ),
+                        (
+                          'UNPAID',
+                          'Unpaid (${widget.viewModel.invoices.where((i) => i.paymentStatus.toUpperCase() != 'PAID').length})',
+                        ),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(chip.$2),
+                            selected: _invoiceFilter == chip.$1,
+                            onSelected: (_) =>
+                                setState(() => _invoiceFilter = chip.$1),
+                            selectedColor: AppleColors.inkPrimary,
+                            labelStyle: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: _invoiceFilter == chip.$1
+                                  ? Colors.white
+                                  : AppleColors.inkPrimary,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               Expanded(
                 child: widget.viewModel.isLoading &&
                         widget.viewModel.invoices.isEmpty &&
@@ -390,8 +571,25 @@ class _BillingScreenState extends State<BillingScreen> {
       );
     }
 
-    final items = widget.viewModel.invoices;
-    if (items.isEmpty && widget.viewModel.invoicesError != null) {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final rawItems = widget.viewModel.invoices;
+    final items = rawItems.where((inv) {
+      final isPi = inv.type.toUpperCase() == 'PROFORMA_INVOICE';
+      if (_invoiceFilter == 'PI' && !isPi) return false;
+      if (_invoiceFilter == 'TAX' && isPi) return false;
+      if (_invoiceFilter == 'UNPAID' &&
+          inv.paymentStatus.toUpperCase() == 'PAID') {
+        return false;
+      }
+      if (q.isNotEmpty) {
+        final hay =
+            '${inv.invoiceNumber} ${inv.customerName} ${inv.customerPhone}'
+                .toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+    if (rawItems.isEmpty && widget.viewModel.invoicesError != null) {
       return AppleEmptyState(
         icon: Icons.error_outline_rounded,
         title: 'Could not load invoices',
@@ -403,11 +601,13 @@ class _BillingScreenState extends State<BillingScreen> {
     if (items.isEmpty) {
       return AppleEmptyState(
         icon: Icons.receipt_long_outlined,
-        title: 'No invoices yet',
-        subtitle: 'Issue GST Tax Invoices or Proforma Invoices right from mobile.',
+        title: rawItems.isEmpty ? 'No invoices yet' : 'No matching invoices',
+        subtitle: rawItems.isEmpty
+            ? 'Issue GST Tax Invoices or Proforma Invoices right from mobile.'
+            : 'Try clearing search or switching the Proforma/Tax filter.',
         actionLabel: widget.user.canManageInvoices ? 'Create Invoice' : null,
         onAction: widget.user.canManageInvoices
-            ? () => _openCreateDocument(isInvoice: true)
+            ? _showNewInvoiceChooser
             : null,
       );
     }
@@ -600,8 +800,15 @@ class _BillingScreenState extends State<BillingScreen> {
       );
     }
 
-    final items = widget.viewModel.quotations;
-    if (items.isEmpty && widget.viewModel.quotationsError != null) {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final rawItems = widget.viewModel.quotations;
+    final items = rawItems.where((qt) {
+      if (q.isEmpty) return true;
+      return '${qt.quoteNumber} ${qt.customerName} ${qt.status}'
+          .toLowerCase()
+          .contains(q);
+    }).toList();
+    if (rawItems.isEmpty && widget.viewModel.quotationsError != null) {
       return AppleEmptyState(
         icon: Icons.error_outline_rounded,
         title: 'Could not load quotations',
@@ -613,8 +820,10 @@ class _BillingScreenState extends State<BillingScreen> {
     if (items.isEmpty) {
       return AppleEmptyState(
         icon: Icons.description_outlined,
-        title: 'No quotations yet',
-        subtitle: 'Create professional proposals with automatic Haryana/IGST calculation.',
+        title: rawItems.isEmpty ? 'No quotations yet' : 'No matching quotations',
+        subtitle: rawItems.isEmpty
+            ? 'Create professional proposals with automatic Haryana/IGST calculation.'
+            : 'Try another client name or quote number.',
         actionLabel:
             widget.user.canCreateQuotation ? 'Create Quotation' : null,
         onAction: widget.user.canCreateQuotation
@@ -755,12 +964,21 @@ class _BillingScreenState extends State<BillingScreen> {
   }
 
   Widget _buildClients() {
-    final items = widget.viewModel.clients;
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final rawItems = widget.viewModel.clients;
+    final items = rawItems.where((c) {
+      if (q.isEmpty) return true;
+      return '${c.companyName} ${c.contactPerson ?? ''} ${c.phone} ${c.gstin ?? ''} ${c.state}'
+          .toLowerCase()
+          .contains(q);
+    }).toList();
     if (items.isEmpty) {
       return AppleEmptyState(
         icon: Icons.business_outlined,
-        title: 'No clients yet',
-        subtitle: 'Add B2B & corporate parties with GSTIN details.',
+        title: rawItems.isEmpty ? 'No clients yet' : 'No matching clients',
+        subtitle: rawItems.isEmpty
+            ? 'Add B2B & corporate parties with GSTIN details.'
+            : 'Try searching by company name, phone, or GSTIN.',
         actionLabel: widget.user.canCreateClient ? 'Add Client' : null,
         onAction: widget.user.canCreateClient
             ? () => showCreateClientSheet(context, widget.viewModel)

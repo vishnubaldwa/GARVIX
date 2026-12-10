@@ -6,7 +6,7 @@ import '../../../core/theme/apple_theme.dart';
 import '../../../core/widgets/apple_card.dart';
 import '../view_models/billing_view_model.dart';
 
-Future<void> showCreateClientSheet(
+Future<bool> showCreateClientSheet(
   BuildContext context,
   BillingViewModel viewModel,
 ) async {
@@ -19,6 +19,7 @@ Future<void> showCreateClientSheet(
   String selectedState = 'Haryana';
   String selectedCode = '06';
   bool submitting = false;
+  bool created = false;
 
   await showModalBottomSheet<void>(
     context: context,
@@ -181,6 +182,7 @@ Future<void> showCreateClientSheet(
                                   ? null
                                   : addressCtrl.text.trim(),
                             );
+                            created = true;
                             if (ctx.mounted) Navigator.pop(ctx);
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -214,6 +216,237 @@ Future<void> showCreateClientSheet(
       },
     ),
   );
+  return created;
+}
+
+Future<bool> showQuickCreateProductSheet(
+  BuildContext context,
+  BillingViewModel viewModel,
+) async {
+  final nameCtrl = TextEditingController();
+  final skuCtrl = TextEditingController();
+  final hsnCtrl = TextEditingController(text: '998314');
+  final priceCtrl = TextEditingController();
+  String category = 'SOFTWARE_SERVICE';
+  String unit = 'PCS';
+  bool submitting = false;
+  bool created = false;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setModalState) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppleColors.border,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Quick Add Product / Service',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Immediately available in Quotes, Proforma & Tax Invoices.',
+                style: TextStyle(fontSize: 12, color: AppleColors.inkSecondary),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Product / Service Name *',
+                  hintText: 'e.g. Website Development / UHF RFID Reader',
+                ),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: category,
+                decoration: const InputDecoration(labelText: 'Category'),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'SOFTWARE_SERVICE',
+                    child: Text('Software / Website / App Service'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'AMC_SUPPORT',
+                    child: Text('AMC & Support Service'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'HARDWARE_READER',
+                    child: Text('RFID Reader / Hardware'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'HARDWARE_TAG',
+                    child: Text('RFID Tags & Labels'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'HARDWARE_ANTENNA',
+                    child: Text('RFID Antenna / Accessories'),
+                  ),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setModalState(() {
+                    category = v;
+                    if (v == 'SOFTWARE_SERVICE' || v == 'AMC_SUPPORT') {
+                      hsnCtrl.text = '998314';
+                    } else {
+                      hsnCtrl.text = '8471';
+                    }
+                  });
+                },
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: priceCtrl,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(
+                        labelText: 'Selling Rate (₹) *',
+                        hintText: 'e.g. 25000',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: hsnCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'HSN / SAC Code',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: skuCtrl,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: const InputDecoration(
+                        labelText: 'SKU (Optional — Auto)',
+                        hintText: 'Auto-generated',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: unit,
+                      decoration: const InputDecoration(labelText: 'Unit'),
+                      items: const [
+                        DropdownMenuItem(value: 'PCS', child: Text('PCS / Project')),
+                        DropdownMenuItem(value: 'ROLL', child: Text('ROLL')),
+                        DropdownMenuItem(value: 'HOURS', child: Text('HOURS')),
+                        DropdownMenuItem(value: 'YEAR', child: Text('YEAR')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setModalState(() => unit = v);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: submitting
+                    ? null
+                    : () async {
+                        final name = nameCtrl.text.trim();
+                        final price =
+                            double.tryParse(priceCtrl.text.trim()) ?? 0;
+                        if (name.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Enter Product / Service Name.'),
+                            ),
+                          );
+                          return;
+                        }
+                        setModalState(() => submitting = true);
+                        try {
+                          final rawSku = skuCtrl.text.trim();
+                          final cleanPrefix = name
+                              .toUpperCase()
+                              .replaceAll(RegExp(r'[^A-Z0-9]'), '');
+                          final prefix = cleanPrefix.length >= 4
+                              ? cleanPrefix.substring(0, 4)
+                              : (cleanPrefix.isEmpty ? 'ITEM' : cleanPrefix);
+                          final sku = rawSku.isNotEmpty
+                              ? rawSku.toUpperCase()
+                              : 'GVX-$prefix-${DateTime.now().millisecondsSinceEpoch.toString().substring(9)}';
+
+                          await viewModel.createProduct(
+                            name: name,
+                            sku: sku,
+                            category: category,
+                            hsnCode: hsnCtrl.text.trim().isEmpty
+                                ? '998314'
+                                : hsnCtrl.text.trim(),
+                            sellingPrice: price,
+                            unit: unit,
+                          );
+                          created = true;
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Added "$name"!')),
+                            );
+                          }
+                        } catch (e) {
+                          setModalState(() => submitting = false);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(e.toString())),
+                            );
+                          }
+                        }
+                      },
+                child: submitting
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Save Product / Service'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  return created;
 }
 
 Future<void> showRecordPaymentSheet(
@@ -403,10 +636,12 @@ class CreateBillingDocumentScreen extends StatefulWidget {
     super.key,
     required this.viewModel,
     required this.isInvoice,
+    this.initialInvoiceType = 'TAX_INVOICE',
   });
 
   final BillingViewModel viewModel;
   final bool isInvoice;
+  final String initialInvoiceType;
 
   @override
   State<CreateBillingDocumentScreen> createState() =>
@@ -416,28 +651,52 @@ class CreateBillingDocumentScreen extends StatefulWidget {
 class _CreateBillingDocumentScreenState
     extends State<CreateBillingDocumentScreen> {
   String? _selectedClientId;
-  String _invoiceType = 'TAX_INVOICE';
+  late String _invoiceType;
+  String? _selectedTermsId;
+  bool _showEway = false;
   final _validDaysCtrl = TextEditingController(text: '15');
   final _ewayCtrl = TextEditingController();
   final _transporterCtrl = TextEditingController();
   final _vehicleCtrl = TextEditingController();
   final _termsCtrl = TextEditingController(
-    text: '50% advance, 50% on delivery. 1 Year standard hardware warranty.',
+    text:
+        '1. 50% advance upon approval, 50% prior to live deployment.\n2. GST @ 18% extra as applicable.\n3. Subject to Haryana Jurisdiction.',
   );
 
   final List<_DraftLineItem> _lines = [_DraftLineItem()];
   bool _submitting = false;
 
+  void _applyDefaultTermsIfNeeded() {
+    final templates = widget.viewModel.termsTemplates;
+    if (templates.isEmpty || _selectedTermsId != null) return;
+    final def = templates.firstWhere(
+      (t) => t.isDefault,
+      orElse: () => templates.first,
+    );
+    _selectedTermsId = def.id;
+    _termsCtrl.text = def.content;
+  }
+
   @override
   void initState() {
     super.initState();
+    _invoiceType = widget.initialInvoiceType;
     if (widget.viewModel.clients.isNotEmpty) {
       _selectedClientId = widget.viewModel.clients.first.id;
-    } else {
+    }
+    _applyDefaultTermsIfNeeded();
+
+    if (widget.viewModel.clients.isEmpty ||
+        widget.viewModel.termsTemplates.isEmpty) {
       widget.viewModel.loadAll().then((_) {
-        if (mounted && widget.viewModel.clients.isNotEmpty) {
-          setState(() => _selectedClientId = widget.viewModel.clients.first.id);
-        }
+        if (!mounted) return;
+        setState(() {
+          if (_selectedClientId == null &&
+              widget.viewModel.clients.isNotEmpty) {
+            _selectedClientId = widget.viewModel.clients.first.id;
+          }
+          _applyDefaultTermsIfNeeded();
+        });
       });
     }
   }
@@ -550,10 +809,18 @@ class _CreateBillingDocumentScreenState
   Widget build(BuildContext context) {
     final clients = widget.viewModel.clients;
     final products = widget.viewModel.products;
+    final termsTemplates = widget.viewModel.termsTemplates;
+    final isProforma = widget.isInvoice && _invoiceType == 'PROFORMA_INVOICE';
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isInvoice ? 'New GST Invoice' : 'New Quotation'),
+        title: Text(
+          !widget.isInvoice
+              ? 'New Quotation'
+              : isProforma
+                  ? 'New Proforma (PI)'
+                  : 'New GST Tax Invoice',
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
@@ -562,14 +829,47 @@ class _CreateBillingDocumentScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Client & Tax Mode',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Client & Tax Mode',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      onPressed: () async {
+                        final prevIds = clients.map((c) => c.id).toSet();
+                        final added = await showCreateClientSheet(
+                          context,
+                          widget.viewModel,
+                        );
+                        if (added && mounted) {
+                          setState(() {
+                            final newer = widget.viewModel.clients
+                                .where((c) => !prevIds.contains(c.id))
+                                .toList();
+                            if (newer.isNotEmpty) {
+                              _selectedClientId = newer.first.id;
+                            } else if (widget.viewModel.clients.isNotEmpty) {
+                              _selectedClientId =
+                                  widget.viewModel.clients.first.id;
+                            }
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                      label: const Text('+ New Client'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 if (clients.isEmpty)
                   const Text(
-                    'No clients found. Add a client first from the Clients tab.',
+                    'No clients yet. Tap "+ New Client" above to add one instantly.',
                     style: TextStyle(color: AppleColors.red, fontSize: 13),
                   )
                 else
@@ -634,16 +934,36 @@ class _CreateBillingDocumentScreenState
 
           // Line Items
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Line Items (18% GST)',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              const Expanded(
+                child: Text(
+                  'Items / Services',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
               ),
               TextButton.icon(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                onPressed: () async {
+                  final added = await showQuickCreateProductSheet(
+                    context,
+                    widget.viewModel,
+                  );
+                  if (added && mounted) setState(() {});
+                },
+                icon: const Icon(Icons.inventory_2_outlined, size: 16),
+                label: const Text('+ Product'),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
                 onPressed: () => setState(() => _lines.add(_DraftLineItem())),
-                icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-                label: const Text('Add Item'),
+                icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
+                label: const Text('Add Row'),
               ),
             ],
           ),
@@ -772,50 +1092,124 @@ class _CreateBillingDocumentScreenState
 
           if (widget.isInvoice) ...[
             AppleCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'E-Way Bill & Dispatch (Optional)',
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _ewayCtrl,
-                    decoration: const InputDecoration(labelText: 'E-Way Bill Number'),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _transporterCtrl,
-                          decoration: const InputDecoration(labelText: 'Transporter'),
-                        ),
+                  InkWell(
+                    onTap: () => setState(() => _showEway = !_showEway),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.local_shipping_outlined,
+                            size: 18,
+                            color: AppleColors.blue,
+                          ),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'E-Way Bill & Dispatch (Optional)',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            _showEway
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
+                            color: AppleColors.inkMuted,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: _vehicleCtrl,
-                          decoration: const InputDecoration(labelText: 'Vehicle No.'),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
+                  if (_showEway) ...[
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _ewayCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'E-Way Bill Number',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _transporterCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Transporter',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: _vehicleCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Vehicle No.',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                  ],
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
           ],
 
           AppleCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (termsTemplates.isNotEmpty) ...[
+                  DropdownButtonFormField<String>(
+                    initialValue: termsTemplates.any((t) => t.id == _selectedTermsId)
+                        ? _selectedTermsId
+                        : null,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Load Terms & Conditions Template',
+                      prefixIcon: Icon(Icons.description_outlined, size: 18),
+                    ),
+                    items: termsTemplates
+                        .map(
+                          (t) => DropdownMenuItem(
+                            value: t.id,
+                            child: Text(
+                              '${t.title} (${t.categoryLabel})',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (id) {
+                      if (id == null) return;
+                      final match = termsTemplates.where((t) => t.id == id);
+                      if (match.isNotEmpty) {
+                        setState(() {
+                          _selectedTermsId = id;
+                          _termsCtrl.text = match.first.content;
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 TextField(
                   controller: _termsCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Terms & Conditions'),
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'Terms & Conditions',
+                    alignLabelWithHint: true,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 const Divider(height: 1),
@@ -860,9 +1254,11 @@ class _CreateBillingDocumentScreenState
                     ),
                   )
                 : Text(
-                    widget.isInvoice
-                        ? 'Generate GST Invoice'
-                        : 'Generate Quotation',
+                    !widget.isInvoice
+                        ? 'Generate Quotation'
+                        : isProforma
+                            ? 'Generate Proforma Invoice (PI)'
+                            : 'Generate GST Tax Invoice',
                   ),
           ),
         ],

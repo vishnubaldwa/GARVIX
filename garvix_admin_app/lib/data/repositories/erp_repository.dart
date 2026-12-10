@@ -694,6 +694,53 @@ class ErpRepository {
     await _apiClient.delete('/api/admin/important-dates/$id');
   }
 
+  // --- Terms & Conditions Templates ---
+  Future<List<TermsTemplateItem>> fetchTermsTemplates() async {
+    final data = await _apiClient.get('/api/admin/terms');
+    return ((data['templates'] as List?) ?? const [])
+        .map((e) => TermsTemplateItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> createTermsTemplate({
+    required String title,
+    required String category,
+    required String content,
+    bool isDefault = false,
+  }) async {
+    await _apiClient.post(
+      '/api/admin/terms',
+      body: {
+        'title': title,
+        'category': category,
+        'content': content,
+        'isDefault': isDefault,
+      },
+    );
+  }
+
+  Future<void> updateTermsTemplate({
+    required String id,
+    String? title,
+    String? category,
+    String? content,
+    bool? isDefault,
+  }) async {
+    await _apiClient.patch(
+      '/api/admin/terms/$id',
+      body: {
+        'title': ?title,
+        'category': ?category,
+        'content': ?content,
+        'isDefault': ?isDefault,
+      },
+    );
+  }
+
+  Future<void> deleteTermsTemplate(String id) async {
+    await _apiClient.delete('/api/admin/terms/$id');
+  }
+
   // --- Audit Security Logs ---
   Future<List<AuditLogItem>> fetchAuditLogs() async {
     final data = await _apiClient.get('/api/admin/audit');

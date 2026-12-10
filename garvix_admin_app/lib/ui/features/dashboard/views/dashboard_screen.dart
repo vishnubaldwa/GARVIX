@@ -14,10 +14,9 @@ import '../../billing/views/outstanding_screen.dart';
 import '../../finance/views/finance_screen.dart';
 import '../../leads/view_models/leads_view_model.dart';
 import '../../leads/views/leads_screen.dart';
-import '../../operations/views/challans_screen.dart';
 import '../../operations/views/important_dates_screen.dart';
+import '../../operations/views/terms_templates_screen.dart';
 import '../../team/view_models/team_view_model.dart';
-import '../../team/views/roles_matrix_screen.dart';
 import '../view_models/dashboard_view_model.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -57,43 +56,56 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
-  List<Widget> _buildQuickActions() {
+  List<Widget> _buildDailyActionTiles() {
     final u = widget.user;
-    final pills = <Widget>[];
+    final tiles = <Widget>[];
 
-    void addPill({
+    void addTile({
       required String label,
       required IconData icon,
       required Color color,
+      required Color bg,
       required VoidCallback onTap,
     }) {
-      pills.add(
-        Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: ActionChip(
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: AppleColors.border),
-            shape: const StadiumBorder(),
-            avatar: Icon(icon, size: 17, color: color),
-            label: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: AppleColors.inkPrimary,
+      tiles.add(
+        AppleCard(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+          onTap: onTap,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 19, color: color),
               ),
-            ),
-            onPressed: onTap,
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppleColors.inkPrimary,
+                ),
+              ),
+            ],
           ),
         ),
       );
     }
 
     if (u.canCreateQuotation) {
-      addPill(
+      addTile(
         label: '+ Quote',
         icon: Icons.description_outlined,
         color: AppleColors.blue,
+        bg: AppleColors.blueSoft,
         onTap: () async {
           final created = await Navigator.of(context).push<bool>(
             MaterialPageRoute<bool>(
@@ -110,16 +122,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
     if (u.canManageInvoices) {
-      addPill(
-        label: '+ Invoice',
-        icon: Icons.receipt_long_rounded,
-        color: AppleColors.green,
+      addTile(
+        label: '+ Proforma',
+        icon: Icons.assignment_outlined,
+        color: AppleColors.amber,
+        bg: AppleColors.amberSoft,
         onTap: () async {
           final created = await Navigator.of(context).push<bool>(
             MaterialPageRoute<bool>(
               builder: (_) => CreateBillingDocumentScreen(
                 viewModel: widget.billingViewModel,
                 isInvoice: true,
+                initialInvoiceType: 'PROFORMA_INVOICE',
+              ),
+            ),
+          );
+          if (created == true) {
+            widget.onNavigateTab('invoices');
+          }
+        },
+      );
+      addTile(
+        label: '+ Tax Inv',
+        icon: Icons.receipt_long_rounded,
+        color: AppleColors.green,
+        bg: AppleColors.greenSoft,
+        onTap: () async {
+          final created = await Navigator.of(context).push<bool>(
+            MaterialPageRoute<bool>(
+              builder: (_) => CreateBillingDocumentScreen(
+                viewModel: widget.billingViewModel,
+                isInvoice: true,
+                initialInvoiceType: 'TAX_INVOICE',
               ),
             ),
           );
@@ -130,86 +164,45 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
     if (u.canCreateClient) {
-      addPill(
+      addTile(
         label: '+ Client',
         icon: Icons.person_add_alt_1_outlined,
         color: const Color(0xFF4F46E5),
+        bg: const Color(0xFFEEF2FF),
         onTap: () => showCreateClientSheet(context, widget.billingViewModel),
       );
     }
-    if (u.canViewChallans) {
-      addPill(
-        label: 'Challans',
-        icon: Icons.local_shipping_outlined,
+    if (u.canCreateProduct) {
+      addTile(
+        label: '+ Product',
+        icon: Icons.inventory_2_outlined,
         color: const Color(0xFF0284C7),
-        onTap: () => _push(
-          ChallansScreen(
-            erpRepository: widget.erpRepository,
-            crmRepository: widget.crmRepository,
-            user: u,
-          ),
-        ),
+        bg: const Color(0xFFE0F2FE),
+        onTap: () =>
+            showQuickCreateProductSheet(context, widget.billingViewModel),
       );
     }
-    if (u.canViewFinances) {
-      addPill(
-        label: 'CA Return',
-        icon: Icons.table_chart_outlined,
-        color: AppleColors.green,
-        onTap: () => _push(
-          FinanceScreen(
-            erpRepository: widget.erpRepository,
-            user: u,
-            initialTab: 2,
-          ),
-        ),
-      );
-      addPill(
-        label: 'Important Dates',
-        icon: Icons.event_available_rounded,
+    if (u.canCreateQuotation || u.canManageInvoices || u.canManageSettings) {
+      addTile(
+        label: 'Terms',
+        icon: Icons.article_outlined,
         color: const Color(0xFF7C3AED),
-        onTap: () async {
-          await Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(
-              builder: (_) => ImportantDatesScreen(
-                erpRepository: widget.erpRepository,
-                user: u,
-              ),
-            ),
-          );
-          widget.viewModel.load();
-        },
-      );
-      addPill(
-        label: '+ Expense',
-        icon: Icons.payments_outlined,
-        color: AppleColors.red,
+        bg: const Color(0xFFF3E8FF),
         onTap: () => _push(
-          FinanceScreen(
+          TermsTemplatesScreen(
             erpRepository: widget.erpRepository,
             user: u,
-            initialTab: 0,
           ),
-        ),
-      );
-    }
-    if (u.canManageRoles) {
-      addPill(
-        label: 'Roles',
-        icon: Icons.admin_panel_settings_outlined,
-        color: AppleColors.amber,
-        onTap: () => _push(
-          RolesMatrixScreen(viewModel: widget.teamViewModel, currentUser: u),
         ),
       );
     }
 
-    return pills;
+    return tiles;
   }
 
   @override
   Widget build(BuildContext context) {
-    final quickActions = _buildQuickActions();
+    final dailyTiles = _buildDailyActionTiles();
 
     return Scaffold(
       appBar: AppBar(
@@ -224,7 +217,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 color: AppleColors.inkMuted,
               ),
             ),
-            const Text('Overview'),
+            const Text('GARVIX Home'),
           ],
         ),
         actions: [
@@ -265,13 +258,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
               children: [
-                if (quickActions.isNotEmpty) ...[
-                  SizedBox(
-                    height: 40,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: quickActions,
-                    ),
+                if (dailyTiles.isNotEmpty) ...[
+                  GridView.count(
+                    crossAxisCount: 3,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 1.12,
+                    children: dailyTiles,
                   ),
                   const SizedBox(height: 14),
                 ],

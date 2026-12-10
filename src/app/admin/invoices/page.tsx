@@ -13,8 +13,16 @@ import { ConvertProformaButton } from "@/components/admin/ConvertProformaButton"
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminInvoicesPage() {
-  const [session, company, invoices] = await Promise.all([
+export default async function AdminInvoicesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ type?: string; status?: string }>;
+}) {
+  const sp = await searchParams;
+  const activeType = (sp.type || "ALL").toUpperCase();
+  const activeStatus = (sp.status || "").toUpperCase();
+
+  const [session, company, allInvoices] = await Promise.all([
     getSession(),
     getCompanySettings(),
     prisma.invoice.findMany({
@@ -31,22 +39,88 @@ export default async function AdminInvoicesPage() {
     isSuperAdmin ||
     (session?.role ? await hasPermission(session.role, "CAN_MANAGE_INVOICES") : false);
 
+  const piCount = allInvoices.filter((i) => i.invoiceType === "PROFORMA_INVOICE").length;
+  const taxCount = allInvoices.filter((i) => i.invoiceType !== "PROFORMA_INVOICE").length;
+  const unpaidCount = allInvoices.filter((i) => i.paymentStatus !== "PAID").length;
+
+  const invoices = allInvoices.filter((inv) => {
+    if (activeType === "PI" && inv.invoiceType !== "PROFORMA_INVOICE") return false;
+    if (activeType === "TAX" && inv.invoiceType === "PROFORMA_INVOICE") return false;
+    if (activeStatus === "UNPAID" && inv.paymentStatus === "PAID") return false;
+    return true;
+  });
+
+  const heading =
+    activeType === "PI"
+      ? "Proforma Invoices (PI)"
+      : activeType === "TAX"
+      ? "GST Tax Invoices"
+      : "Invoices & Proforma (PI)";
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Tax Invoices & Billing</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            GST Tax Invoices with Dynamic NPCI UPI QR code, E-Way Bill tracking, and payment reconciliation.
+          <h1 className="text-2xl font-bold text-[#1d1d1f] tracking-tight">{heading}</h1>
+          <p className="text-xs text-[#6e6e73] mt-1">
+            {activeType === "PI"
+              ? "Advance / Proforma invoices — click 'To Tax' anytime to upgrade into an official GST Tax Invoice."
+              : "GST Tax Invoices with Dynamic NPCI UPI QR code, E-Way details, and payment reconciliation."}
           </p>
         </div>
 
-        <Link
-          href="/admin/invoices/create"
-          className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700 transition"
-        >
-          <PlusCircle className="h-4 w-4" /> Create Tax Invoice
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/invoices/create?type=PROFORMA_INVOICE"
+            className="flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 px-4 py-2 text-xs font-semibold text-amber-900 transition"
+          >
+            <PlusCircle className="h-3.5 w-3.5" /> New Proforma (PI)
+          </Link>
+          <Link
+            href="/admin/invoices/create?type=TAX_INVOICE"
+            className="flex items-center gap-1.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] px-4 py-2 text-xs font-semibold text-white shadow-xs transition"
+          >
+            <PlusCircle className="h-3.5 w-3.5" /> New Tax Invoice
+          </Link>
+        </div>
+      </div>
+
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {[
+          {
+            href: "/admin/invoices",
+            label: `All (${allInvoices.length})`,
+            active: activeType === "ALL" && !activeStatus,
+          },
+          {
+            href: "/admin/invoices?type=PI",
+            label: `Proforma / PI (${piCount})`,
+            active: activeType === "PI" && !activeStatus,
+          },
+          {
+            href: "/admin/invoices?type=TAX",
+            label: `Tax Invoices (${taxCount})`,
+            active: activeType === "TAX" && !activeStatus,
+          },
+          {
+            href: "/admin/invoices?status=UNPAID",
+            label: `Unpaid / Partial (${unpaidCount})`,
+            active: activeStatus === "UNPAID",
+          },
+        ].map((tab) => (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              tab.active
+                ? "bg-[#1d1d1f] text-white"
+                : "bg-white border border-black/[0.08] text-[#424245] hover:bg-[#f5f5f7]"
+            }`}
+          >
+            {tab.label}
+          </Link>
+        ))}
       </div>
 
       <div className="admin-card overflow-hidden">

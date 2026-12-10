@@ -816,3 +816,48 @@ class ImportantDatesPayload {
     );
   }
 }
+
+class TermsTemplateItem {
+  const TermsTemplateItem({
+    required this.id,
+    required this.slug,
+    required this.title,
+    required this.category,
+    required this.content,
+    required this.isDefault,
+    required this.displayOrder,
+  });
+
+  final String id;
+  final String slug;
+  final String title;
+  final String category;
+  final String content;
+  final bool isDefault;
+  final int displayOrder;
+
+  String get categoryLabel {
+    switch (category) {
+      case 'DEVELOPMENT':
+        return 'New Dev';
+      case 'MODIFICATION':
+        return 'Modification';
+      default:
+        return 'Hardware / General';
+    }
+  }
+
+  factory TermsTemplateItem.fromJson(Map<String, dynamic> json) {
+    return TermsTemplateItem(
+      id: (json['id'] ?? '').toString(),
+      slug: (json['slug'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      category: (json['category'] ?? 'DEVELOPMENT').toString(),
+      content: (json['content'] ?? '').toString(),
+      isDefault: json['isDefault'] == true,
+      displayOrder: (json['displayOrder'] is num)
+          ? (json['displayOrder'] as num).toInt()
+          : 0,
+    );
+  }
+}

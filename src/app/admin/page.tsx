@@ -12,8 +12,6 @@ import {
   Wallet,
   AlertTriangle,
   PlusCircle,
-  Truck,
-  Download,
   Clock,
   ShieldCheck,
   ChevronRight,
@@ -113,39 +111,31 @@ export default async function AdminDashboardPage() {
           </h1>
         </div>
 
-        {/* Apple-Style Pill Quick Actions */}
+        {/* Clean Daily Quick Actions */}
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/admin/quotations/create"
-            className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-4 py-2 text-xs font-medium text-[#1d1d1f] shadow-xs hover:bg-[#fbfbfd] transition"
+            className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-4 py-2 text-xs font-semibold text-[#1d1d1f] shadow-xs hover:bg-[#fbfbfd] transition"
           >
-            <PlusCircle className="h-3.5 w-3.5 text-[#0071e3]" /> New Quote
+            <PlusCircle className="h-3.5 w-3.5 text-[#0071e3]" /> Quotation
           </Link>
           <Link
-            href="/admin/challans/create"
-            className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-4 py-2 text-xs font-medium text-[#1d1d1f] shadow-xs hover:bg-[#fbfbfd] transition"
+            href="/admin/invoices/create?type=PROFORMA_INVOICE"
+            className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 transition"
           >
-            <Truck className="h-3.5 w-3.5 text-[#86868b]" /> New Challan
+            <PlusCircle className="h-3.5 w-3.5 text-amber-700" /> Proforma (PI)
           </Link>
           <Link
-            href="/admin/gst-returns"
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-medium text-emerald-800 hover:bg-emerald-100 transition"
+            href="/admin/invoices/create?type=TAX_INVOICE"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] px-4 py-2 text-xs font-semibold text-white shadow-sm transition"
           >
-            <Download className="h-3.5 w-3.5 text-emerald-700" /> CA Return
+            <Receipt className="h-3.5 w-3.5" /> Tax Invoice
           </Link>
-          {canViewCompliance && (
-            <Link
-              href="/admin/important-dates"
-              className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-medium text-[#0071e3] hover:bg-blue-100 transition"
-            >
-              <CalendarClock className="h-3.5 w-3.5" /> Important Dates
-            </Link>
-          )}
           <Link
-            href="/admin/invoices/create"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] px-4 py-2 text-xs font-medium text-white shadow-sm transition"
+            href="/admin/terms"
+            className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-4 py-2 text-xs font-semibold text-[#1d1d1f] shadow-xs hover:bg-[#fbfbfd] transition"
           >
-            <Receipt className="h-3.5 w-3.5" /> Create Invoice
+            Terms
           </Link>
         </div>
       </div>
