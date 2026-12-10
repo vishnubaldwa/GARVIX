@@ -34,15 +34,19 @@ export default async function ClientQuotationPage({ params }: Props) {
   const proformaInvoice = quotation.invoices?.[0];
 
   return (
-    <div className="min-h-screen bg-[#07090e] py-10 px-4 sm:px-6 lg:px-8 text-slate-100 print:min-h-0 print:bg-white print:p-0 print:text-slate-900">
-      <div className="max-w-4xl mx-auto space-y-6 print:max-w-none print:space-y-0">
+    <div className="min-h-screen bg-[#07090e] py-4 sm:py-10 px-3 sm:px-6 lg:px-8 text-slate-100 print:min-h-0 print:bg-white print:p-0 print:text-slate-900">
+      <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 print:max-w-none print:space-y-0">
         {/* Top Action Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-xl border border-cyan-500/30 bg-[#0d1424] p-4 no-print">
-          <div>
-            <span className="text-xs font-semibold text-slate-400">{company.name} Client Document Portal</span>
-            <h2 className="text-base font-bold text-white">Quotation #{quotation.quoteNumber}</h2>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 rounded-xl border border-cyan-500/30 bg-[#0d1424] p-3.5 sm:p-4 no-print">
+          <div className="min-w-0">
+            <span className="text-[11px] sm:text-xs font-semibold text-slate-400 block truncate">
+              {company.name} Client Document Portal
+            </span>
+            <h2 className="text-sm sm:text-base font-bold text-white font-mono">
+              Quotation #{quotation.quoteNumber}
+            </h2>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
             <PrintButton />
             {!isAccepted && (
               <ClientQuotationAcceptButton token={token} />
@@ -70,10 +74,10 @@ export default async function ClientQuotationPage({ params }: Props) {
         )}
 
         {/* Printable Quotation Document Card */}
-        <div className="rounded-2xl border border-slate-800 bg-[#0b101c] p-8 md:p-12 shadow-2xl text-slate-200 print:rounded-none print:border-0 print:bg-white print:p-2 print:shadow-none print:text-slate-900">
+        <div className="rounded-2xl border border-slate-800 bg-[#0b101c] p-4 sm:p-8 md:p-12 shadow-2xl text-slate-200 print:rounded-none print:border-0 print:bg-white print:p-2 print:shadow-none print:text-slate-900">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row print:flex-row justify-between items-start gap-6 print:gap-4 border-b border-slate-800 print:border-slate-300 pb-8 print:pb-3">
-            <div className="space-y-1 print:space-y-0.5 max-w-[65%]">
+          <div className="flex flex-col sm:flex-row print:flex-row justify-between items-start gap-4 sm:gap-6 print:gap-4 border-b border-slate-800 print:border-slate-300 pb-5 sm:pb-8 print:pb-3">
+            <div className="space-y-1 print:space-y-0.5 w-full sm:max-w-[65%] print:max-w-[65%]">
               <div className="flex items-center gap-2">
                 <div className="flex h-9 w-9 print:h-8 print:w-8 items-center justify-center rounded-lg bg-[#16171a] border border-[#d8b56c]/40 shrink-0">
                   <GarvixLogoMark className="h-5 w-5 print:h-4 print:w-4" />
@@ -116,7 +120,7 @@ export default async function ClientQuotationPage({ params }: Props) {
           </div>
 
           {/* Client Info */}
-          <div className="my-8 print:my-3 rounded-xl border border-slate-800/80 bg-[#070b14] p-5 print:rounded-lg print:border-slate-300 print:bg-slate-50 print:p-3 print-avoid-break">
+          <div className="my-5 sm:my-8 print:my-3 rounded-xl border border-slate-800/80 bg-[#070b14] p-4 sm:p-5 print:rounded-lg print:border-slate-300 print:bg-slate-50 print:p-3 print-avoid-break">
             <span className="text-[10px] print:text-[9px] font-bold uppercase tracking-wider text-slate-500">
               Quotation Prepared For:
             </span>
@@ -142,8 +146,47 @@ export default async function ClientQuotationPage({ params }: Props) {
             )}
           </div>
 
-          {/* Line Items Table */}
-          <div className="overflow-x-auto print:overflow-visible">
+          {/* Line Items — Mobile Card View (Zero Horizontal Scroll) */}
+          <div className="sm:hidden print:hidden space-y-2.5">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Line Items ({quotation.items.length})
+              </span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Amount (₹)
+              </span>
+            </div>
+            {quotation.items.map((item, index) => (
+              <div
+                key={item.id}
+                className="rounded-xl border border-slate-800/90 bg-[#070b14] p-3.5 space-y-2"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2 min-w-0 flex-1">
+                    <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded bg-slate-800 px-1.5 text-[10px] font-mono font-bold text-slate-300 shrink-0 mt-0.5">
+                      {index + 1}
+                    </span>
+                    <p className="text-xs font-semibold text-white leading-snug break-words">
+                      {item.description}
+                    </p>
+                  </div>
+                  <span className="text-sm font-mono font-bold text-white shrink-0">
+                    {formatINR(item.totalAmount)}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-800/80 pt-2 text-[11px] font-mono text-slate-400">
+                  <span>HSN/SAC: {item.hsnCode}</span>
+                  <span>
+                    {item.quantity} × {formatINR(item.unitPrice)}
+                  </span>
+                  <span className="text-cyan-400/90">Tax: {formatINR(item.taxAmount)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Line Items — Desktop & Print Table */}
+          <div className="hidden sm:block print:block overflow-x-auto print:overflow-visible">
             <table className="w-full text-left text-xs print:text-[10.5px] border-collapse">
               <thead className="border-b border-slate-700 bg-slate-900/50 text-slate-400 print:border-slate-400 print:bg-slate-100 print:text-slate-800 font-semibold uppercase">
                 <tr>
@@ -187,7 +230,7 @@ export default async function ClientQuotationPage({ params }: Props) {
           </div>
 
           {/* Tax Breakdown & Totals */}
-          <div className="mt-8 pt-6 print:mt-3 print:pt-3 border-t border-slate-800 print:border-slate-300 flex flex-col sm:flex-row print:flex-row justify-between gap-6 print:gap-4 print-avoid-break">
+          <div className="mt-6 pt-5 sm:mt-8 sm:pt-6 print:mt-3 print:pt-3 border-t border-slate-800 print:border-slate-300 flex flex-col-reverse sm:flex-row print:flex-row justify-between gap-6 print:gap-4 print-avoid-break">
             <div className="max-w-md print:max-w-[58%] text-xs print:text-[10px] space-y-2 print:space-y-1 text-slate-400 print:text-slate-700">
               <h4 className="font-bold uppercase text-slate-300 print:text-slate-900 text-[11px] print:text-[10px]">
                 Terms &amp; Conditions:
@@ -229,8 +272,8 @@ export default async function ClientQuotationPage({ params }: Props) {
           </div>
 
           {/* Footer Signature */}
-          <div className="mt-12 pt-8 print:mt-4 print:pt-3 border-t border-slate-800 print:border-slate-300 flex justify-between items-end gap-6 text-xs print:text-[10px] text-slate-400 print:text-slate-700 print-avoid-break">
-            <div>
+          <div className="mt-8 pt-6 sm:mt-12 sm:pt-8 print:mt-4 print:pt-3 border-t border-slate-800 print:border-slate-300 flex flex-col sm:flex-row print:flex-row justify-between items-start sm:items-end print:items-end gap-6 text-xs print:text-[10px] text-slate-400 print:text-slate-700 print-avoid-break">
+            <div className="w-full sm:w-auto">
               <p className="font-semibold text-slate-300 print:text-slate-900">
                 Thank you for considering {company.name}.
               </p>
@@ -238,7 +281,7 @@ export default async function ClientQuotationPage({ params }: Props) {
                 Computer-generated quotation powered by {company.name}.
               </p>
             </div>
-            <div className="text-right shrink-0">
+            <div className="w-full sm:w-auto text-right shrink-0">
               <div className="flex justify-end items-end border-b border-dashed border-slate-700 print:border-slate-400 w-52 print:w-44 ml-auto pb-1 mb-1.5 print:mb-1">
                 <img
                   src="/api/public/signature"
