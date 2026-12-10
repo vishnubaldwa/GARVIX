@@ -10,6 +10,7 @@ import { RecordPaymentModal } from "@/components/admin/RecordPaymentModal";
 import { WhatsAppShareButton } from "@/components/admin/WhatsAppShareButton";
 import { SuperAdminDeleteButton } from "@/components/admin/SuperAdminDeleteButton";
 import { ConvertProformaButton } from "@/components/admin/ConvertProformaButton";
+import { ToggleCardPaymentButton } from "@/components/admin/ToggleCardPaymentButton";
 
 export const dynamic = "force-dynamic";
 
@@ -228,6 +229,13 @@ export default async function AdminInvoicesPage({
                       />
 
                       <RecordPaymentModal invoice={inv} iconOnly />
+
+                      {canManageInvoices && inv.paymentStatus !== "PAID" && (
+                        <ToggleCardPaymentButton
+                          invoiceId={inv.id}
+                          initialEnabled={inv.allowCardPayment}
+                        />
+                      )}
 
                       <CopyPortalLinkButton token={inv.token} type="invoice" iconOnly />
 

@@ -13,6 +13,9 @@ import {
   X,
   PenTool,
   Upload,
+  CreditCard,
+  Copy,
+  Check,
 } from "lucide-react";
 
 export function AdminSettingsView({
@@ -36,6 +39,11 @@ export function AdminSettingsView({
     bankName?: string | null;
     accountNo?: string | null;
     ifscCode?: string | null;
+    razorpayEnabled?: boolean;
+    razorpayKeyId?: string | null;
+    hasRazorpayKeySecret?: boolean;
+    hasRazorpayWebhookSecret?: boolean;
+    razorpayMode?: "LIVE" | "TEST" | "UNCONFIGURED";
   };
 }) {
   // Password state
@@ -58,6 +66,89 @@ export function AdminSettingsView({
   const [sigUploading, setSigUploading] = useState(false);
   const [sigSuccess, setSigSuccess] = useState("");
   const [sigError, setSigError] = useState("");
+
+  // Razorpay payment gateway state
+  const [rzEnabled, setRzEnabled] = useState(Boolean(companyInfo.razorpayEnabled));
+  const [rzKeyId, setRzKeyId] = useState(companyInfo.razorpayKeyId || "");
+  const [rzKeySecret, setRzKeySecret] = useState("");
+  const [rzWebhookSecret, setRzWebhookSecret] = useState("");
+  const [hasRzSecret, setHasRzSecret] = useState(Boolean(companyInfo.hasRazorpayKeySecret));
+  const [hasRzWebhook, setHasRzWebhook] = useState(Boolean(companyInfo.hasRazorpayWebhookSecret));
+  const [rzMode, setRzMode] = useState<"LIVE" | "TEST" | "UNCONFIGURED">(
+    companyInfo.razorpayMode || "UNCONFIGURED"
+  );
+  const [rzSaving, setRzSaving] = useState(false);
+  const [rzSuccess, setRzSuccess] = useState("");
+  const [rzError, setRzError] = useState("");
+  const [webhookCopied, setWebhookCopied] = useState(false);
+
+  const webhookUrl = "https://garvix.in/api/webhooks/razorpay";
+
+  const handleSaveRazorpay = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRzSaving(true);
+    setRzSuccess("");
+    setRzError("");
+
+    const trimmedKey = rzKeyId.trim();
+    if (rzEnabled && !trimmedKey) {
+      setRzError("Please enter your Razorpay Key ID (starts with rzp_live_ or rzp_test_).");
+      setRzSaving(false);
+      return;
+    }
+    if (rzEnabled && !hasRzSecret && !rzKeySecret.trim()) {
+      setRzError("Please enter your Razorpay Key Secret to activate online payments.");
+      setRzSaving(false);
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          razorpayEnabled: rzEnabled,
+          razorpayKeyId: trimmedKey,
+          ...(rzKeySecret.trim() ? { razorpayKeySecret: rzKeySecret.trim() } : {}),
+          ...(rzWebhookSecret.trim()
+            ? { razorpayWebhookSecret: rzWebhookSecret.trim() }
+            : {}),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        const s = data.settings;
+        setRzEnabled(Boolean(s?.razorpayEnabled));
+        setRzKeyId(s?.razorpayKeyId || trimmedKey);
+        setHasRzSecret(Boolean(s?.hasRazorpayKeySecret));
+        setHasRzWebhook(Boolean(s?.hasRazorpayWebhookSecret));
+        setRzMode(s?.razorpayMode || "UNCONFIGURED");
+        setRzKeySecret("");
+        setRzWebhookSecret("");
+        setRzSuccess(
+          s?.razorpayEnabled && s?.razorpayMode !== "UNCONFIGURED"
+            ? `Razorpay (${s.razorpayMode}) saved & active on Client Invoice Portals!`
+            : "Razorpay gateway settings saved!"
+        );
+      } else {
+        setRzError(data.error || "Failed to save Razorpay settings.");
+      }
+    } catch {
+      setRzError("Network error while saving Razorpay settings.");
+    } finally {
+      setRzSaving(false);
+    }
+  };
+
+  const handleCopyWebhook = async () => {
+    try {
+      await navigator.clipboard.writeText(webhookUrl);
+      setWebhookCopied(true);
+      setTimeout(() => setWebhookCopied(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   const handleSignatureUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -578,6 +669,163 @@ export function AdminSettingsView({
                 className="w-full flex items-center justify-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 py-2.5 text-xs font-bold text-white shadow-sm transition disabled:opacity-50"
               >
                 <ShieldCheck className="h-4 w-4" /> {pwLoading ? "Updating..." : "Update Password"}
+              </button>
+            </form>
+          </div>
+
+          {/* Razorpay Payment Gateway Card */}
+          <div className="admin-card p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <CreditCard className="h-5 w-5 text-indigo-600" />
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                    Razorpay Payment Gateway
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Accept Credit/Debit Cards, NetBanking &amp; UPI on Invoices
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                  rzEnabled && rzMode === "LIVE"
+                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                    : rzEnabled && rzMode === "TEST"
+                    ? "bg-amber-50 text-amber-700 border border-amber-200"
+                    : "bg-slate-100 text-slate-500 border border-slate-200"
+                }`}
+              >
+                {rzEnabled && rzMode !== "UNCONFIGURED" ? rzMode : "OFF"}
+              </span>
+            </div>
+
+            {rzSuccess && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800 font-semibold flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" /> {rzSuccess}
+              </div>
+            )}
+            {rzError && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700 font-semibold flex items-center gap-1.5">
+                <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" /> {rzError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveRazorpay} className="space-y-3.5 text-xs">
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 cursor-pointer">
+                <div>
+                  <span className="font-bold text-slate-900 block">
+                    Enable Razorpay on Client Invoices
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Shows &quot;Pay via Card / NetBanking / UPI&quot; button &amp; auto-marks Paid
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={rzEnabled}
+                  onChange={(e) => setRzEnabled(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+              </label>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Razorpay Key ID *
+                </label>
+                <input
+                  type="text"
+                  value={rzKeyId}
+                  onChange={(e) => setRzKeyId(e.target.value)}
+                  placeholder="rzp_live_XXXXXXXXXXXXXX"
+                  className="w-full admin-input py-2 px-3 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-semibold text-slate-700">
+                    Razorpay Key Secret *
+                  </label>
+                  {hasRzSecret && (
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">
+                      Saved ✓
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  value={rzKeySecret}
+                  onChange={(e) => setRzKeySecret(e.target.value)}
+                  placeholder={
+                    hasRzSecret
+                      ? "•••••••••••• (leave blank to keep existing secret)"
+                      : "Enter Razorpay Key Secret"
+                  }
+                  className="w-full admin-input py-2 px-3 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-semibold text-slate-700">
+                    Webhook Secret (Recommended for Auto-Reconcile)
+                  </label>
+                  {hasRzWebhook && (
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">
+                      Saved ✓
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="password"
+                  value={rzWebhookSecret}
+                  onChange={(e) => setRzWebhookSecret(e.target.value)}
+                  placeholder={
+                    hasRzWebhook
+                      ? "•••••••••••• (leave blank to keep existing)"
+                      : "Optional — set same secret in Razorpay Webhook"
+                  }
+                  className="w-full admin-input py-2 px-3 text-xs font-mono"
+                />
+              </div>
+
+              <div className="rounded-lg border border-indigo-100 bg-indigo-50/70 p-3 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-800">
+                    Razorpay Webhook URL
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyWebhook}
+                    className="inline-flex items-center gap-1 rounded bg-white border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100 transition"
+                  >
+                    {webhookCopied ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-600" /> Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" /> Copy
+                      </>
+                    )}
+                  </button>
+                </div>
+                <p className="font-mono text-[11px] text-indigo-950 break-all">
+                  {webhookUrl}
+                </p>
+                <p className="text-[10.5px] text-slate-600 leading-snug">
+                  In Razorpay Dashboard → <b>Account &amp; Settings → Webhooks</b>, add this URL and enable <b>payment.captured</b> &amp; <b>order.paid</b>.
+                </p>
+              </div>
+
+              <button
+                type="submit"
+                disabled={rzSaving}
+                className="w-full flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 py-2.5 text-xs font-bold text-white shadow-sm transition disabled:opacity-50"
+              >
+                <Save className="h-4 w-4" />
+                {rzSaving ? "Saving Gateway Settings..." : "Save Razorpay Settings"}
               </button>
             </form>
           </div>

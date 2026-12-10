@@ -5,8 +5,10 @@ import { QrCode, Landmark } from "lucide-react";
 import { GarvixLogoMark } from "@/components/brand/GarvixLogo";
 import { buildUpiUri, generateUpiQrCodeDataUrl } from "@/lib/upi";
 import { getCompanySettings } from "@/lib/settings";
+import { getRazorpayCredentials } from "@/lib/razorpay";
 import { PrintButton } from "@/components/portal/PrintButton";
 import { UpiPayActions } from "@/components/portal/UpiPayActions";
+import { RazorpayPayButton } from "@/components/portal/RazorpayPayButton";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +46,12 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
   const qrDataUrl = await generateUpiQrCodeDataUrl(liveUpiUri);
   const isProforma = invoice.invoiceType === "PROFORMA_INVOICE";
   const showPayActions = invoice.paymentStatus !== "PAID" && payableAmount > 0;
+  const razorpay = await getRazorpayCredentials();
+  const showRazorpay =
+    showPayActions &&
+    invoice.allowCardPayment &&
+    razorpay.enabled &&
+    razorpay.mode !== "UNCONFIGURED";
 
   return (
     <div className="min-h-screen bg-[#07090e] py-4 sm:py-10 px-3 sm:px-6 lg:px-8 text-slate-100 print:min-h-0 print:bg-white print:p-0 print:text-slate-900">
@@ -59,14 +67,21 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
-            {showPayActions && (
+            {showRazorpay ? (
+              <RazorpayPayButton
+                token={token}
+                formattedAmount={formatINR(payableAmount)}
+                mode={razorpay.mode}
+                compact
+              />
+            ) : showPayActions ? (
               <a
                 href="#upi-payment"
                 className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-emerald-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 hover:from-cyan-400 hover:to-emerald-400 transition"
               >
                 Pay {formatINR(payableAmount)}
               </a>
-            )}
+            ) : null}
             <PrintButton />
             <span
               className={`rounded-full px-3 py-1 text-xs font-bold font-mono uppercase ml-auto sm:ml-0 ${
@@ -286,11 +301,19 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
 
           {/* Totals & UPI QR Code Section */}
           <div className="mt-6 pt-5 sm:mt-8 sm:pt-6 print:mt-3 print:pt-3 border-t border-slate-800 print:border-slate-300 grid grid-cols-1 md:grid-cols-12 print:grid-cols-12 gap-6 sm:gap-8 print:gap-4 items-start print-avoid-break">
-            {/* UPI QR & Bank Column */}
+            {/* UPI QR, Razorpay & Bank Column */}
             <div
               id="upi-payment"
               className="md:col-span-6 print:col-span-7 rounded-xl border border-cyan-500/30 bg-[#070b14] p-4 sm:p-5 print:rounded-lg print:border-slate-300 print:bg-slate-50 print:p-3 order-2 md:order-1 print:order-1"
             >
+              {showRazorpay && (
+                <RazorpayPayButton
+                  token={token}
+                  formattedAmount={formatINR(payableAmount)}
+                  mode={razorpay.mode}
+                />
+              )}
+
               <div className="flex items-center gap-2 text-cyan-400 print:text-blue-800 text-xs print:text-[10px] font-bold uppercase mb-3 print:mb-2">
                 <QrCode className="h-4 w-4 print:h-3.5 print:w-3.5 shrink-0" />
                 <span>Instant UPI Payment QR Code</span>
@@ -406,6 +429,28 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
               <p className="text-[11px] print:text-[9.5px] text-slate-400 print:text-slate-600 font-sans italic pt-2 print:pt-1 leading-snug">
                 Amount in words: {numberToWords(invoice.totalAmount)}
               </p>
+
+              {invoice.payments.length > 0 && (
+                <div className="mt-3 pt-2.5 border-t border-slate-800 print:border-slate-300 space-y-1">
+                  <p className="text-[10px] font-sans font-bold uppercase tracking-wider text-emerald-400 print:text-emerald-800">
+                    Recorded Payment Receipts
+                  </p>
+                  {invoice.payments.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] print:text-[9.5px] text-slate-300 print:text-slate-700"
+                    >
+                      <span className="truncate">
+                        {p.paymentMode.replace(/_/g, " ")}
+                        {p.referenceNumber ? ` • ${p.referenceNumber}` : ""}
+                      </span>
+                      <span className="font-bold text-emerald-400 print:text-emerald-700 shrink-0">
+                        {formatINR(p.amount)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

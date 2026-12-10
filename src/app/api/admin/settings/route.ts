@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth";
-import { hasPermission } from "@/lib/permissions";
+import { hasPermission, isFullAdminRole } from "@/lib/permissions";
 import { getCompanySettings, updateCompanySettings } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 
@@ -39,6 +39,20 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
+
+    const touchesGateway =
+      "razorpayEnabled" in body ||
+      "razorpayKeyId" in body ||
+      "razorpayKeySecret" in body ||
+      "razorpayWebhookSecret" in body;
+
+    if (touchesGateway && !isFullAdminRole(session.role)) {
+      return NextResponse.json(
+        { error: "Only Super Admin / Admin can modify Razorpay gateway credentials." },
+        { status: 403 }
+      );
+    }
+
     const updated = await updateCompanySettings(body);
 
     // Immediately invalidate cached pages across the entire site & portals
@@ -50,7 +64,9 @@ export async function POST(request: Request) {
         action: "UPDATE",
         entityType: "SETTINGS",
         entityId: "default",
-        details: `Updated company profile / bank settings`,
+        details: touchesGateway
+          ? "Updated Razorpay payment gateway settings"
+          : "Updated company profile / bank settings",
       },
     });
 

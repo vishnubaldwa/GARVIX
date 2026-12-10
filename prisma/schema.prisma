@@ -194,6 +194,7 @@ model Invoice {
   amountPaid        Float             @default(0)
   balanceDue        Float             @default(0)
   paymentStatus     String            @default("UNPAID") // UNPAID, PARTIAL, PAID
+  allowCardPayment  Boolean           @default(true)
   upiQrString       String?
   ewayBillNo        String?
   transporterId     String?
@@ -387,9 +388,13 @@ model CompanySetting {
   companyType         String    @default("PVT_LTD") // PVT_LTD, LLP, OPC, PROPRIETORSHIP
   gstFilingFrequency  String    @default("MONTHLY") // MONTHLY, QUARTERLY, NONE
   gstRegistrationDate DateTime?
-  pfEsicApplicable    Boolean   @default(false)
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  pfEsicApplicable      Boolean   @default(false)
+  razorpayEnabled       Boolean   @default(false)
+  razorpayKeyId         String?
+  razorpayKeySecret     String?
+  razorpayWebhookSecret String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 }
 
 model ComplianceRecord {

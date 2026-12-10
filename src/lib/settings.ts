@@ -19,6 +19,136 @@ export interface CompanySettingsData {
   gstFilingFrequency?: string;
   gstRegistrationDate?: string | null;
   pfEsicApplicable?: boolean;
+  // Safe Razorpay status fields (secrets are NEVER returned to the client)
+  razorpayEnabled?: boolean;
+  razorpayKeyId?: string | null;
+  hasRazorpayKeySecret?: boolean;
+  hasRazorpayWebhookSecret?: boolean;
+  razorpayMode?: "LIVE" | "TEST" | "UNCONFIGURED";
+}
+
+export interface CompanySettingsUpdateInput
+  extends Partial<
+    Omit<
+      CompanySettingsData,
+      "hasRazorpayKeySecret" | "hasRazorpayWebhookSecret" | "razorpayMode"
+    >
+  > {
+  razorpayKeySecret?: string | null;
+  razorpayWebhookSecret?: string | null;
+}
+
+function detectRazorpayMode(
+  keyId?: string | null,
+  hasSecret?: boolean
+): "LIVE" | "TEST" | "UNCONFIGURED" {
+  const cleanKey = (keyId || "").trim();
+  if (!cleanKey || !hasSecret) return "UNCONFIGURED";
+  if (cleanKey.startsWith("rzp_live_")) return "LIVE";
+  if (cleanKey.startsWith("rzp_test_")) return "TEST";
+  return "UNCONFIGURED";
+}
+
+function mapSettingsRow(settings: {
+  name: string;
+  tagline: string;
+  state: string;
+  stateCode: string;
+  gstin: string;
+  email: string;
+  phone: string;
+  address: string;
+  upiId: string;
+  upiName: string;
+  bankName: string | null;
+  accountNo: string | null;
+  ifscCode: string | null;
+  incorporationDate: Date | null;
+  companyType: string;
+  gstFilingFrequency: string;
+  gstRegistrationDate: Date | null;
+  pfEsicApplicable: boolean;
+  razorpayEnabled: boolean;
+  razorpayKeyId: string | null;
+  razorpayKeySecret: string | null;
+  razorpayWebhookSecret: string | null;
+}): CompanySettingsData {
+  const effectiveKeyId =
+    (settings.razorpayKeyId || "").trim() ||
+    (process.env.RAZORPAY_KEY_ID || "").trim() ||
+    null;
+  const hasSecret = Boolean(
+    (settings.razorpayKeySecret || "").trim() ||
+      (process.env.RAZORPAY_KEY_SECRET || "").trim()
+  );
+  const hasWebhookSecret = Boolean(
+    (settings.razorpayWebhookSecret || "").trim() ||
+      (process.env.RAZORPAY_WEBHOOK_SECRET || "").trim()
+  );
+  const effectiveEnabled =
+    settings.razorpayEnabled ||
+    Boolean(
+      !settings.razorpayKeyId &&
+        process.env.RAZORPAY_KEY_ID &&
+        process.env.RAZORPAY_KEY_SECRET
+    );
+
+  return {
+    name: settings.name,
+    tagline: settings.tagline,
+    state: settings.state,
+    stateCode: settings.stateCode,
+    gstin: settings.gstin,
+    email: settings.email,
+    phone: settings.phone,
+    address: settings.address,
+    upiId: settings.upiId,
+    upiName: settings.upiName,
+    bankName: settings.bankName,
+    accountNo: settings.accountNo,
+    ifscCode: settings.ifscCode,
+    incorporationDate: settings.incorporationDate
+      ? settings.incorporationDate.toISOString()
+      : null,
+    companyType: settings.companyType || "PVT_LTD",
+    gstFilingFrequency: settings.gstFilingFrequency || "MONTHLY",
+    gstRegistrationDate: settings.gstRegistrationDate
+      ? settings.gstRegistrationDate.toISOString()
+      : null,
+    pfEsicApplicable: Boolean(settings.pfEsicApplicable),
+    razorpayEnabled: effectiveEnabled,
+    razorpayKeyId: effectiveKeyId,
+    hasRazorpayKeySecret: hasSecret,
+    hasRazorpayWebhookSecret: hasWebhookSecret,
+    razorpayMode: detectRazorpayMode(effectiveKeyId, hasSecret),
+  };
+}
+
+function fallbackEnvSettings(): CompanySettingsData {
+  const envKeyId = (process.env.RAZORPAY_KEY_ID || "").trim() || null;
+  const hasSecret = Boolean((process.env.RAZORPAY_KEY_SECRET || "").trim());
+  const hasWebhook = Boolean((process.env.RAZORPAY_WEBHOOK_SECRET || "").trim());
+  return {
+    name: process.env.NEXT_PUBLIC_COMPANY_NAME || "GARVIX TECHNOLOGIES",
+    tagline:
+      process.env.NEXT_PUBLIC_COMPANY_TAGLINE ||
+      "Next-Gen RFID Ecosystems & Bespoke Software",
+    state: process.env.NEXT_PUBLIC_COMPANY_STATE || "Haryana",
+    stateCode: process.env.NEXT_PUBLIC_COMPANY_STATE_CODE || "06",
+    gstin: process.env.NEXT_PUBLIC_COMPANY_GSTIN || "06AAACG1234F1Z5",
+    email: process.env.NEXT_PUBLIC_COMPANY_EMAIL || "info@garvix.in",
+    phone: process.env.NEXT_PUBLIC_COMPANY_PHONE || "+91 98765 43210",
+    address:
+      process.env.NEXT_PUBLIC_COMPANY_ADDRESS ||
+      "Cyber Hub, Sector 24, Gurugram, Haryana - 122002",
+    upiId: process.env.NEXT_PUBLIC_UPI_ID || "garvix@upi",
+    upiName: process.env.NEXT_PUBLIC_UPI_NAME || "GARVIX TECHNOLOGIES",
+    razorpayEnabled: Boolean(envKeyId && hasSecret),
+    razorpayKeyId: envKeyId,
+    hasRazorpayKeySecret: hasSecret,
+    hasRazorpayWebhookSecret: hasWebhook,
+    razorpayMode: detectRazorpayMode(envKeyId, hasSecret),
+  };
 }
 
 export async function getCompanySettings(): Promise<CompanySettingsData> {
@@ -30,13 +160,17 @@ export async function getCompanySettings(): Promise<CompanySettingsData> {
     if (!settings) {
       const defaultData = {
         name: process.env.NEXT_PUBLIC_COMPANY_NAME || "GARVIX TECHNOLOGIES",
-        tagline: process.env.NEXT_PUBLIC_COMPANY_TAGLINE || "Next-Gen RFID Ecosystems & Bespoke Software",
+        tagline:
+          process.env.NEXT_PUBLIC_COMPANY_TAGLINE ||
+          "Next-Gen RFID Ecosystems & Bespoke Software",
         state: process.env.NEXT_PUBLIC_COMPANY_STATE || "Haryana",
         stateCode: process.env.NEXT_PUBLIC_COMPANY_STATE_CODE || "06",
         gstin: process.env.NEXT_PUBLIC_COMPANY_GSTIN || "06AAACG1234F1Z5",
         email: process.env.NEXT_PUBLIC_COMPANY_EMAIL || "info@garvix.in",
         phone: process.env.NEXT_PUBLIC_COMPANY_PHONE || "+91 98765 43210",
-        address: process.env.NEXT_PUBLIC_COMPANY_ADDRESS || "Cyber Hub, Sector 24, Gurugram, Haryana - 122002",
+        address:
+          process.env.NEXT_PUBLIC_COMPANY_ADDRESS ||
+          "Cyber Hub, Sector 24, Gurugram, Haryana - 122002",
         upiId: process.env.NEXT_PUBLIC_UPI_ID || "garvix@upi",
         upiName: process.env.NEXT_PUBLIC_UPI_NAME || "GARVIX TECHNOLOGIES",
       };
@@ -58,71 +192,37 @@ export async function getCompanySettings(): Promise<CompanySettingsData> {
     }
 
     if (!settings) {
-      return {
-        name: process.env.NEXT_PUBLIC_COMPANY_NAME || "GARVIX TECHNOLOGIES",
-        tagline: process.env.NEXT_PUBLIC_COMPANY_TAGLINE || "Next-Gen RFID Ecosystems & Bespoke Software",
-        state: process.env.NEXT_PUBLIC_COMPANY_STATE || "Haryana",
-        stateCode: process.env.NEXT_PUBLIC_COMPANY_STATE_CODE || "06",
-        gstin: process.env.NEXT_PUBLIC_COMPANY_GSTIN || "06AAACG1234F1Z5",
-        email: process.env.NEXT_PUBLIC_COMPANY_EMAIL || "info@garvix.in",
-        phone: process.env.NEXT_PUBLIC_COMPANY_PHONE || "+91 98765 43210",
-        address: process.env.NEXT_PUBLIC_COMPANY_ADDRESS || "Cyber Hub, Sector 24, Gurugram, Haryana - 122002",
-        upiId: process.env.NEXT_PUBLIC_UPI_ID || "garvix@upi",
-        upiName: process.env.NEXT_PUBLIC_UPI_NAME || "GARVIX TECHNOLOGIES",
-      };
+      return fallbackEnvSettings();
     }
 
-    return {
-      name: settings.name,
-      tagline: settings.tagline,
-      state: settings.state,
-      stateCode: settings.stateCode,
-      gstin: settings.gstin,
-      email: settings.email,
-      phone: settings.phone,
-      address: settings.address,
-      upiId: settings.upiId,
-      upiName: settings.upiName,
-      bankName: settings.bankName,
-      accountNo: settings.accountNo,
-      ifscCode: settings.ifscCode,
-      incorporationDate: settings.incorporationDate
-        ? settings.incorporationDate.toISOString()
-        : null,
-      companyType: settings.companyType || "PVT_LTD",
-      gstFilingFrequency: settings.gstFilingFrequency || "MONTHLY",
-      gstRegistrationDate: settings.gstRegistrationDate
-        ? settings.gstRegistrationDate.toISOString()
-        : null,
-      pfEsicApplicable: Boolean(settings.pfEsicApplicable),
-    };
+    return mapSettingsRow(settings);
   } catch (err) {
     console.error("Failed to read CompanySettings from DB, falling back to env:", err);
-    return {
-      name: process.env.NEXT_PUBLIC_COMPANY_NAME || "GARVIX TECHNOLOGIES",
-      tagline: process.env.NEXT_PUBLIC_COMPANY_TAGLINE || "Next-Gen RFID Ecosystems & Bespoke Software",
-      state: process.env.NEXT_PUBLIC_COMPANY_STATE || "Haryana",
-      stateCode: process.env.NEXT_PUBLIC_COMPANY_STATE_CODE || "06",
-      gstin: process.env.NEXT_PUBLIC_COMPANY_GSTIN || "06AAACG1234F1Z5",
-      email: process.env.NEXT_PUBLIC_COMPANY_EMAIL || "info@garvix.in",
-      phone: process.env.NEXT_PUBLIC_COMPANY_PHONE || "+91 98765 43210",
-      address: process.env.NEXT_PUBLIC_COMPANY_ADDRESS || "Cyber Hub, Sector 24, Gurugram, Haryana - 122002",
-      upiId: process.env.NEXT_PUBLIC_UPI_ID || "garvix@upi",
-      upiName: process.env.NEXT_PUBLIC_UPI_NAME || "GARVIX TECHNOLOGIES",
-    };
+    return fallbackEnvSettings();
   }
 }
 
 export async function updateCompanySettings(
-  data: Partial<CompanySettingsData>
+  data: CompanySettingsUpdateInput
 ): Promise<CompanySettingsData> {
   const {
     incorporationDate,
     gstRegistrationDate,
+    razorpayKeyId,
+    razorpayKeySecret,
+    razorpayWebhookSecret,
+    razorpayEnabled,
     ...rest
   } = data;
 
-  const updatePayload: Record<string, unknown> = { ...rest };
+  // Strip any computed/non-schema fields that callers might accidentally pass back
+  const safeRest: Record<string, unknown> = { ...rest };
+  delete safeRest.hasRazorpayKeySecret;
+  delete safeRest.hasRazorpayWebhookSecret;
+  delete safeRest.razorpayMode;
+
+  const updatePayload: Record<string, unknown> = { ...safeRest };
+
   if (incorporationDate !== undefined) {
     updatePayload.incorporationDate = incorporationDate
       ? new Date(incorporationDate)
@@ -132,6 +232,23 @@ export async function updateCompanySettings(
     updatePayload.gstRegistrationDate = gstRegistrationDate
       ? new Date(gstRegistrationDate)
       : null;
+  }
+  if (razorpayEnabled !== undefined) {
+    updatePayload.razorpayEnabled = Boolean(razorpayEnabled);
+  }
+  if (razorpayKeyId !== undefined) {
+    const cleanKey = (razorpayKeyId || "").trim();
+    updatePayload.razorpayKeyId = cleanKey || null;
+  }
+  // Only overwrite saved secrets when a non-empty value is explicitly provided
+  if (typeof razorpayKeySecret === "string" && razorpayKeySecret.trim().length > 0) {
+    updatePayload.razorpayKeySecret = razorpayKeySecret.trim();
+  }
+  if (
+    typeof razorpayWebhookSecret === "string" &&
+    razorpayWebhookSecret.trim().length > 0
+  ) {
+    updatePayload.razorpayWebhookSecret = razorpayWebhookSecret.trim();
   }
 
   const updated = await prisma.companySetting.upsert({
@@ -145,7 +262,8 @@ export async function updateCompanySettings(
       gstin: data.gstin || "06AAACG1234F1Z5",
       email: data.email || "info@garvix.in",
       phone: data.phone || "+91 98765 43210",
-      address: data.address || "Cyber Hub, Sector 24, Gurugram, Haryana - 122002",
+      address:
+        data.address || "Cyber Hub, Sector 24, Gurugram, Haryana - 122002",
       upiId: data.upiId || "garvix@upi",
       upiName: data.upiName || "GARVIX TECHNOLOGIES",
       bankName: data.bankName,
@@ -158,32 +276,13 @@ export async function updateCompanySettings(
         ? new Date(gstRegistrationDate)
         : null,
       pfEsicApplicable: Boolean(data.pfEsicApplicable),
+      razorpayEnabled: Boolean(razorpayEnabled),
+      razorpayKeyId: (razorpayKeyId || "").trim() || null,
+      razorpayKeySecret: (razorpayKeySecret || "").trim() || null,
+      razorpayWebhookSecret: (razorpayWebhookSecret || "").trim() || null,
     },
     update: updatePayload,
   });
 
-  return {
-    name: updated.name,
-    tagline: updated.tagline,
-    state: updated.state,
-    stateCode: updated.stateCode,
-    gstin: updated.gstin,
-    email: updated.email,
-    phone: updated.phone,
-    address: updated.address,
-    upiId: updated.upiId,
-    upiName: updated.upiName,
-    bankName: updated.bankName,
-    accountNo: updated.accountNo,
-    ifscCode: updated.ifscCode,
-    incorporationDate: updated.incorporationDate
-      ? updated.incorporationDate.toISOString()
-      : null,
-    companyType: updated.companyType || "PVT_LTD",
-    gstFilingFrequency: updated.gstFilingFrequency || "MONTHLY",
-    gstRegistrationDate: updated.gstRegistrationDate
-      ? updated.gstRegistrationDate.toISOString()
-      : null,
-    pfEsicApplicable: Boolean(updated.pfEsicApplicable),
-  };
+  return mapSettingsRow(updated);
 }

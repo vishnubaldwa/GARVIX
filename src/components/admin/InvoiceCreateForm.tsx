@@ -49,6 +49,7 @@ export function InvoiceCreateForm({
   const [productList, setProductList] = useState<ProductOption[]>(products);
   const [customerId, setCustomerId] = useState(customers[0]?.id || "");
   const [invoiceType, setInvoiceType] = useState(initialType);
+  const [allowCardPayment, setAllowCardPayment] = useState(true);
   const [showEway, setShowEway] = useState(false);
   const [ewayBillNo, setEwayBillNo] = useState("");
   const [transporterId, setTransporterId] = useState("");
@@ -154,6 +155,7 @@ export function InvoiceCreateForm({
         body: JSON.stringify({
           customerId,
           invoiceType,
+          allowCardPayment,
           ewayBillNo,
           transporterId,
           transporterName,
@@ -254,6 +256,23 @@ export function InvoiceCreateForm({
             {isIntraState ? "Intra-State: CGST (9%) + SGST (9%)" : "Inter-State: IGST (18%)"}
           </span>
         </div>
+
+        <label className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs cursor-pointer">
+          <div>
+            <span className="font-bold text-slate-900 block">
+              Allow Online Card / Razorpay Payment on Client Portal
+            </span>
+            <span className="text-[11px] text-slate-500">
+              Uncheck for large B2B NEFT/UPI-only invoices if you want to avoid ~2.36% card gateway fees.
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={allowCardPayment}
+            onChange={(e) => setAllowCardPayment(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
+        </label>
       </div>
 
       {/* E-Way Bill & Transportation Details (Collapsible) */}

@@ -23,6 +23,7 @@ export async function POST(request: Request) {
     const {
       customerId,
       invoiceType,
+      allowCardPayment,
       ewayBillNo,
       transporterId,
       transporterName,
@@ -109,6 +110,7 @@ export async function POST(request: Request) {
         amountPaid: 0,
         balanceDue: grandTotal,
         paymentStatus: "UNPAID",
+        allowCardPayment: allowCardPayment === undefined ? true : Boolean(allowCardPayment),
         upiQrString: upiUri,
         ewayBillNo: ewayBillNo?.trim() || null,
         transporterId: transporterId?.trim() || null,
