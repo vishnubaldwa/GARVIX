@@ -4,7 +4,7 @@ import { getSession } from "@/lib/auth";
 import { hasPermission, isFullAdminRole } from "@/lib/permissions";
 import { getCompanySettings } from "@/lib/settings";
 import Link from "next/link";
-import { PlusCircle, ExternalLink } from "lucide-react";
+import { PlusCircle, ExternalLink, CornerDownRight } from "lucide-react";
 import { CopyPortalLinkButton } from "@/components/admin/CopyPortalLinkButton";
 import { RecordPaymentModal } from "@/components/admin/RecordPaymentModal";
 import { WhatsAppShareButton } from "@/components/admin/WhatsAppShareButton";
@@ -66,7 +66,7 @@ export default async function AdminInvoicesPage({
           <p className="text-xs text-[#6e6e73] mt-1">
             {activeType === "PI"
               ? "Advance / Proforma invoices — click 'To Tax' anytime to upgrade into an official GST Tax Invoice."
-              : "GST Tax Invoices with Dynamic NPCI UPI QR code, E-Way details, and payment reconciliation."}
+              : "GST Tax Invoices with Dynamic NPCI UPI QR code, Razorpay Card Checkout, and payment reconciliation."}
           </p>
         </div>
 
@@ -124,158 +124,223 @@ export default async function AdminInvoicesPage({
         ))}
       </div>
 
-      <div className="admin-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200 uppercase">
-              <tr>
-                <th className="py-3 px-4 whitespace-nowrap">Invoice #</th>
-                <th className="py-3 px-4">Customer &amp; State</th>
-                <th className="py-3 px-4 text-center whitespace-nowrap">Tax Type</th>
-                <th className="py-3 px-4 text-right whitespace-nowrap">Taxable</th>
-                <th className="py-3 px-4 text-right whitespace-nowrap">Total</th>
-                <th className="py-3 px-4 text-right text-emerald-700 whitespace-nowrap">Paid</th>
-                <th className="py-3 px-4 text-right text-amber-700 whitespace-nowrap">Balance</th>
-                <th className="py-3 px-4 text-center whitespace-nowrap">Status</th>
-                <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 font-mono">
-              {invoices.map((inv) => (
-                <tr key={inv.id} className="hover:bg-slate-50 transition">
-                  <td className="py-3.5 px-4 font-bold text-blue-600 whitespace-nowrap">
-                    <div>{inv.invoiceNumber}</div>
-                    <span
-                      className={`mt-1 inline-block rounded px-1.5 py-0.5 font-sans text-[9.5px] font-bold uppercase ${
-                        inv.invoiceType === "PROFORMA_INVOICE"
-                          ? "bg-amber-50 text-amber-800 border border-amber-200"
-                          : "bg-blue-50 text-blue-700 border border-blue-200"
-                      }`}
-                    >
-                      {inv.invoiceType === "PROFORMA_INVOICE" ? "Proforma (PI)" : "Tax Invoice"}
-                    </span>
-                  </td>
+      {/* Clean Full-Visibility Invoice Cards (Zero Horizontal Cut-Off) */}
+      {invoices.length === 0 ? (
+        <div className="admin-card py-14 px-6 text-center text-xs text-slate-500">
+          No invoices match this filter yet. Click <b>New Proforma (PI)</b> or{" "}
+          <b>New Tax Invoice</b> above to create one.
+        </div>
+      ) : (
+        <div className="space-y-3.5">
+          {invoices.map((inv) => {
+            const isProforma = inv.invoiceType === "PROFORMA_INVOICE";
+            const isPaid = inv.paymentStatus === "PAID";
+            const visibleItems = inv.items.slice(0, 3);
+            const extraItems = inv.items.length - visibleItems.length;
 
-                  <td className="py-3.5 px-4 font-sans">
-                    <div className="font-bold text-slate-900 text-sm">{inv.customer.companyName}</div>
-                    <div className="text-[11px] text-slate-500">
-                      {inv.customer.state} ({inv.customer.stateCode}) {inv.customer.gstin ? `• ${inv.customer.gstin}` : ""}
+            return (
+              <div
+                key={inv.id}
+                className="admin-card p-4 sm:p-5 space-y-3.5 transition hover:border-slate-300"
+              >
+                {/* Top Row: Invoice #, Badges, Date (left) + Financial Summary (right) */}
+                <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-sm font-extrabold text-blue-600">
+                        {inv.invoiceNumber}
+                      </span>
+
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase border ${
+                          isProforma
+                            ? "bg-amber-50 text-amber-800 border-amber-200"
+                            : "bg-blue-50 text-blue-700 border-blue-200"
+                        }`}
+                      >
+                        {isProforma ? "Proforma (PI)" : "Tax Invoice"}
+                      </span>
+
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-bold border ${
+                          inv.taxType === "INTRA_STATE"
+                            ? "bg-sky-50 text-sky-700 border-sky-200"
+                            : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                        }`}
+                      >
+                        {inv.taxType === "INTRA_STATE" ? "CGST+SGST" : "IGST 18%"}
+                      </span>
+
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase border ${
+                          isPaid
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : inv.paymentStatus === "PARTIAL"
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : "bg-rose-50 text-rose-700 border-rose-200"
+                        }`}
+                      >
+                        {inv.paymentStatus}
+                      </span>
+
+                      <span className="text-[11px] text-slate-400 font-medium">
+                        &bull; {new Date(inv.invoiceDate).toLocaleDateString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </span>
                     </div>
-                    {inv.items.length > 0 && (
-                      <div className="mt-1 text-[11px] text-slate-700 font-medium line-clamp-2 max-w-xs">
-                        {inv.items
-                          .slice(0, 2)
-                          .map((it) => it.description)
-                          .join(" • ")}
-                        {inv.items.length > 2 && (
-                          <span className="ml-1 text-blue-600 font-semibold">
-                            +{inv.items.length - 2} more
-                          </span>
-                        )}
+
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <h3 className="text-base font-bold text-slate-900">
+                        {inv.customer.companyName}
+                      </h3>
+                      <span className="text-xs text-slate-500">
+                        {inv.customer.state} ({inv.customer.stateCode})
+                        {inv.customer.gstin ? ` • GSTIN: ${inv.customer.gstin}` : ""}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Right Money Metrics Strip */}
+                  <div className="flex flex-wrap items-center gap-4 sm:gap-5 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 shrink-0 font-mono">
+                    <div>
+                      <div className="text-[10px] font-sans font-semibold uppercase text-slate-500">
+                        Taxable
+                      </div>
+                      <div className="text-xs font-bold text-slate-700">
+                        {formatINR(inv.subtotal)}
+                      </div>
+                    </div>
+
+                    <div className="h-7 w-px bg-slate-200" />
+
+                    <div>
+                      <div className="text-[10px] font-sans font-semibold uppercase text-slate-500">
+                        Total
+                      </div>
+                      <div className="text-sm font-extrabold text-slate-900">
+                        {formatINR(inv.totalAmount)}
+                      </div>
+                    </div>
+
+                    <div className="h-7 w-px bg-slate-200" />
+
+                    <div>
+                      <div className="text-[10px] font-sans font-semibold uppercase text-emerald-700">
+                        Paid
+                      </div>
+                      <div className="text-xs font-bold text-emerald-700">
+                        {formatINR(inv.amountPaid)}
+                      </div>
+                    </div>
+
+                    <div className="h-7 w-px bg-slate-200" />
+
+                    <div>
+                      <div className="text-[10px] font-sans font-semibold uppercase text-amber-700">
+                        Balance
+                      </div>
+                      <div
+                        className={`text-sm font-extrabold ${
+                          inv.balanceDue > 0 ? "text-amber-700" : "text-emerald-700"
+                        }`}
+                      >
+                        {formatINR(inv.balanceDue)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Line Items & Description Preview Box */}
+                {visibleItems.length > 0 && (
+                  <div className="rounded-xl border border-slate-200/80 bg-[#f8f9fb] px-3.5 py-2.5 space-y-1.5">
+                    {visibleItems.map((it) => (
+                      <div
+                        key={it.id}
+                        className="flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0 text-slate-800 font-medium">
+                          <CornerDownRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                          <span className="truncate">{it.description}</span>
+                          {it.quantity !== 1 && (
+                            <span className="text-[11px] font-mono text-slate-500 shrink-0">
+                              (×{it.quantity})
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-mono text-xs font-semibold text-slate-700 shrink-0">
+                          {formatINR(it.totalAmount)}
+                        </span>
+                      </div>
+                    ))}
+                    {extraItems > 0 && (
+                      <div className="pl-5 text-[11px] font-semibold text-blue-600">
+                        +{extraItems} more {extraItems === 1 ? "item" : "items"}
                       </div>
                     )}
-                  </td>
+                  </div>
+                )}
 
-                  <td className="py-3.5 px-4 text-center font-sans whitespace-nowrap">
-                    <span
-                      className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                        inv.taxType === "INTRA_STATE"
-                          ? "bg-blue-50 text-blue-700 border border-blue-200"
-                          : "bg-indigo-50 text-indigo-700 border border-indigo-200"
-                      }`}
-                    >
-                      {inv.taxType === "INTRA_STATE" ? "CGST+SGST" : "IGST"}
-                    </span>
-                  </td>
+                {/* Bottom Full Action Bar (All Buttons Clearly Visible, Never Clipped) */}
+                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+                  {isProforma && canManageInvoices && (
+                    <ConvertProformaButton
+                      invoiceId={inv.id}
+                      invoiceNumber={inv.invoiceNumber}
+                      customerName={inv.customer.companyName}
+                      totalAmountFormatted={formatINR(inv.totalAmount)}
+                      amountPaidFormatted={formatINR(inv.amountPaid)}
+                    />
+                  )}
 
-                  <td className="py-3.5 px-4 text-right text-slate-600 whitespace-nowrap">
-                    {formatINR(inv.subtotal)}
-                  </td>
+                  <RecordPaymentModal invoice={inv} />
 
-                  <td className="py-3.5 px-4 text-right font-bold text-slate-900 text-sm whitespace-nowrap">
-                    {formatINR(inv.totalAmount)}
-                  </td>
+                  <WhatsAppShareButton
+                    phone={inv.customer.phone}
+                    clientName={inv.customer.companyName}
+                    documentType={isProforma ? "Proforma Invoice" : "Tax Invoice"}
+                    documentNumber={inv.invoiceNumber}
+                    amount={inv.totalAmount}
+                    portalUrl={`https://garvix.in/portal/invoice/${inv.token}`}
+                    companyName={company.name}
+                  />
 
-                  <td className="py-3.5 px-4 text-right text-emerald-700 font-semibold whitespace-nowrap">
-                    {formatINR(inv.amountPaid)}
-                  </td>
+                  {canManageInvoices && !isPaid && (
+                    <ToggleCardPaymentButton
+                      invoiceId={inv.id}
+                      initialEnabled={inv.allowCardPayment}
+                      showLabel
+                    />
+                  )}
 
-                  <td className="py-3.5 px-4 text-right text-amber-700 font-bold whitespace-nowrap">
-                    {formatINR(inv.balanceDue)}
-                  </td>
+                  <CopyPortalLinkButton token={inv.token} type="invoice" />
 
-                  <td className="py-3.5 px-4 text-center font-sans whitespace-nowrap">
-                    <span
-                      className={`inline-block rounded-md px-2.5 py-1 text-[10px] font-bold uppercase ${
-                        inv.paymentStatus === "PAID"
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                          : inv.paymentStatus === "PARTIAL"
-                          ? "bg-amber-50 text-amber-700 border border-amber-200"
-                          : "bg-rose-50 text-rose-700 border border-rose-200"
-                      }`}
-                    >
-                      {inv.paymentStatus}
-                    </span>
-                  </td>
+                  <Link
+                    href={`/portal/invoice/${inv.token}`}
+                    target="_blank"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 transition shadow-xs"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    <span>Open Portal</span>
+                  </Link>
 
-                  <td className="py-3.5 px-4 text-right font-sans whitespace-nowrap">
-                    <div className="inline-flex items-center justify-end gap-1.5">
-                      {inv.invoiceType === "PROFORMA_INVOICE" && canManageInvoices && (
-                        <ConvertProformaButton
-                          invoiceId={inv.id}
-                          invoiceNumber={inv.invoiceNumber}
-                          customerName={inv.customer.companyName}
-                          totalAmountFormatted={formatINR(inv.totalAmount)}
-                          amountPaidFormatted={formatINR(inv.amountPaid)}
-                        />
-                      )}
-
-                      <WhatsAppShareButton
-                        phone={inv.customer.phone}
-                        clientName={inv.customer.companyName}
-                        documentType={inv.invoiceType === "PROFORMA_INVOICE" ? "Proforma Invoice" : "Tax Invoice"}
-                        documentNumber={inv.invoiceNumber}
-                        amount={inv.totalAmount}
-                        portalUrl={`https://garvix.in/portal/invoice/${inv.token}`}
-                        companyName={company.name}
-                        iconOnly
+                  {isSuperAdmin && (
+                    <div className="ml-auto">
+                      <SuperAdminDeleteButton
+                        entity="invoice"
+                        id={inv.id}
+                        label={`invoice ${inv.invoiceNumber}`}
                       />
-
-                      <RecordPaymentModal invoice={inv} iconOnly />
-
-                      {canManageInvoices && inv.paymentStatus !== "PAID" && (
-                        <ToggleCardPaymentButton
-                          invoiceId={inv.id}
-                          initialEnabled={inv.allowCardPayment}
-                        />
-                      )}
-
-                      <CopyPortalLinkButton token={inv.token} type="invoice" iconOnly />
-
-                      <Link
-                        href={`/portal/invoice/${inv.token}`}
-                        target="_blank"
-                        className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 transition"
-                        title="View Tax Invoice & Dynamic UPI QR"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </Link>
-
-                      {isSuperAdmin && (
-                        <SuperAdminDeleteButton
-                          entity="invoice"
-                          id={inv.id}
-                          label={`invoice ${inv.invoiceNumber}`}
-                        />
-                      )}
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </div>
+      )}
     </div>
   );
 }
