@@ -97,6 +97,38 @@ class ClientItem {
   }
 }
 
+class BillingLineItemPreview {
+  const BillingLineItemPreview({
+    required this.description,
+    this.hsnCode = '',
+    this.quantity = 1,
+    this.unitPrice = 0,
+    this.totalAmount = 0,
+  });
+
+  final String description;
+  final String hsnCode;
+  final double quantity;
+  final double unitPrice;
+  final double totalAmount;
+
+  factory BillingLineItemPreview.fromJson(Map<String, dynamic> json) {
+    return BillingLineItemPreview(
+      description: (json['description'] ?? '').toString(),
+      hsnCode: (json['hsnCode'] ?? '').toString(),
+      quantity: (json['quantity'] is num)
+          ? (json['quantity'] as num).toDouble()
+          : 1,
+      unitPrice: (json['unitPrice'] is num)
+          ? (json['unitPrice'] as num).toDouble()
+          : 0,
+      totalAmount: (json['totalAmount'] is num)
+          ? (json['totalAmount'] as num).toDouble()
+          : 0,
+    );
+  }
+}
+
 class InvoiceItem {
   const InvoiceItem({
     required this.id,
@@ -115,6 +147,7 @@ class InvoiceItem {
     required this.paymentStatus,
     required this.portalUrl,
     required this.createdAt,
+    this.items = const [],
   });
 
   final String id;
@@ -133,6 +166,7 @@ class InvoiceItem {
   final String paymentStatus;
   final String portalUrl;
   final DateTime createdAt;
+  final List<BillingLineItemPreview> items;
 
   factory InvoiceItem.fromJson(Map<String, dynamic> json) {
     return InvoiceItem(
@@ -167,6 +201,10 @@ class InvoiceItem {
       portalUrl: (json['portalUrl'] ?? '').toString(),
       createdAt:
           DateTime.tryParse((json['createdAt'] ?? '').toString()) ?? DateTime.now(),
+      items: ((json['items'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(BillingLineItemPreview.fromJson)
+          .toList(),
     );
   }
 }
@@ -182,6 +220,7 @@ class QuotationItem {
     required this.status,
     required this.portalUrl,
     required this.createdAt,
+    this.items = const [],
   });
 
   final String id;
@@ -193,6 +232,7 @@ class QuotationItem {
   final String status;
   final String portalUrl;
   final DateTime createdAt;
+  final List<BillingLineItemPreview> items;
 
   factory QuotationItem.fromJson(Map<String, dynamic> json) {
     return QuotationItem(
@@ -208,6 +248,10 @@ class QuotationItem {
       portalUrl: (json['portalUrl'] ?? '').toString(),
       createdAt:
           DateTime.tryParse((json['createdAt'] ?? '').toString()) ?? DateTime.now(),
+      items: ((json['items'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(BillingLineItemPreview.fromJson)
+          .toList(),
     );
   }
 }

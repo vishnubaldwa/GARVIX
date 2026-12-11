@@ -161,6 +161,19 @@ export default async function AdminInvoicesPage({
                     <div className="text-[11px] text-slate-500">
                       {inv.customer.state} ({inv.customer.stateCode}) {inv.customer.gstin ? `• ${inv.customer.gstin}` : ""}
                     </div>
+                    {inv.items.length > 0 && (
+                      <div className="mt-1 text-[11px] text-slate-700 font-medium line-clamp-2 max-w-xs">
+                        {inv.items
+                          .slice(0, 2)
+                          .map((it) => it.description)
+                          .join(" • ")}
+                        {inv.items.length > 2 && (
+                          <span className="ml-1 text-blue-600 font-semibold">
+                            +{inv.items.length - 2} more
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </td>
 
                   <td className="py-3.5 px-4 text-center font-sans whitespace-nowrap">

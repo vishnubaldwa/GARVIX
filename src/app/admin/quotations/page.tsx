@@ -98,6 +98,19 @@ export default async function AdminQuotationsPage() {
                       <div className="text-[11px] text-slate-500">
                         {quote.customer.state} ({quote.customer.stateCode})
                       </div>
+                      {quote.items.length > 0 && (
+                        <div className="mt-1 text-[11px] text-slate-700 font-medium line-clamp-2 max-w-xs">
+                          {quote.items
+                            .slice(0, 2)
+                            .map((it) => it.description)
+                            .join(" • ")}
+                          {quote.items.length > 2 && (
+                            <span className="ml-1 text-blue-600 font-semibold">
+                              +{quote.items.length - 2} more
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </td>
 
                     <td className="py-3.5 px-4 text-center font-sans whitespace-nowrap">

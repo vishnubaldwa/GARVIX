@@ -293,9 +293,9 @@ class _BillingScreenState extends State<BillingScreen> {
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     hintText: _tab == 0
-                        ? 'Search invoice # or client...'
+                        ? 'Search invoice #, client or item...'
                         : _tab == 1
-                            ? 'Search quotation # or client...'
+                            ? 'Search quote #, client or item...'
                             : 'Search client name, phone or GSTIN...',
                     prefixIcon: const Icon(Icons.search_rounded, size: 19),
                     isDense: true,
@@ -562,6 +562,85 @@ class _BillingScreenState extends State<BillingScreen> {
     );
   }
 
+  Widget _buildLineItemsPreview(List<BillingLineItemPreview> lineItems) {
+    if (lineItems.isEmpty) return const SizedBox.shrink();
+    final visible = lineItems.take(3).toList();
+    final extraCount = lineItems.length - visible.length;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppleColors.canvas,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppleColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < visible.length; i++) ...[
+            if (i > 0) const SizedBox(height: 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 1),
+                  child: Icon(
+                    Icons.subdirectory_arrow_right_rounded,
+                    size: 13,
+                    color: AppleColors.inkMuted,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    visible[i].quantity != 1
+                        ? '${visible[i].description} (×${visible[i].quantity == visible[i].quantity.roundToDouble() ? visible[i].quantity.toInt() : visible[i].quantity})'
+                        : visible[i].description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppleColors.inkPrimary,
+                      height: 1.25,
+                    ),
+                  ),
+                ),
+                if (visible[i].totalAmount > 0) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    formatInr(visible[i].totalAmount),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppleColors.inkSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+          if (extraCount > 0) ...[
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 17),
+              child: Text(
+                '+$extraCount more ${extraCount == 1 ? 'item' : 'items'}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppleColors.blue,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildInvoices() {
     if (!widget.user.canManageInvoices && !widget.user.canViewFinances) {
       return const AppleEmptyState(
@@ -582,8 +661,9 @@ class _BillingScreenState extends State<BillingScreen> {
         return false;
       }
       if (q.isNotEmpty) {
+        final itemsText = inv.items.map((it) => it.description).join(' ');
         final hay =
-            '${inv.invoiceNumber} ${inv.customerName} ${inv.customerPhone}'
+            '${inv.invoiceNumber} ${inv.customerName} ${inv.customerPhone} $itemsText'
                 .toLowerCase();
         if (!hay.contains(q)) return false;
       }
@@ -660,6 +740,7 @@ class _BillingScreenState extends State<BillingScreen> {
                 style:
                     const TextStyle(fontSize: 12, color: AppleColors.inkMuted),
               ),
+              _buildLineItemsPreview(inv.items),
               const SizedBox(height: 10),
               Row(
                 children: [
@@ -804,7 +885,8 @@ class _BillingScreenState extends State<BillingScreen> {
     final rawItems = widget.viewModel.quotations;
     final items = rawItems.where((qt) {
       if (q.isEmpty) return true;
-      return '${qt.quoteNumber} ${qt.customerName} ${qt.status}'
+      final itemsText = qt.items.map((it) => it.description).join(' ');
+      return '${qt.quoteNumber} ${qt.customerName} ${qt.status} $itemsText'
           .toLowerCase()
           .contains(q);
     }).toList();
@@ -877,6 +959,7 @@ class _BillingScreenState extends State<BillingScreen> {
                   color: AppleColors.inkSecondary,
                 ),
               ),
+              _buildLineItemsPreview(q.items),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,

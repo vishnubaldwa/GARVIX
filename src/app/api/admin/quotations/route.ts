@@ -26,6 +26,15 @@ export async function GET() {
         customer: {
           select: { companyName: true, phone: true, email: true },
         },
+        items: {
+          select: {
+            description: true,
+            hsnCode: true,
+            quantity: true,
+            unitPrice: true,
+            totalAmount: true,
+          },
+        },
       },
       take: 100,
     });
@@ -43,6 +52,13 @@ export async function GET() {
         validUntil: q.validUntil,
         createdAt: q.createdAt,
         portalUrl: `https://garvix.in/portal/quotation/${q.token}`,
+        items: q.items.map((it) => ({
+          description: it.description,
+          hsnCode: it.hsnCode,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          totalAmount: it.totalAmount,
+        })),
       })),
     });
   } catch (err: any) {
