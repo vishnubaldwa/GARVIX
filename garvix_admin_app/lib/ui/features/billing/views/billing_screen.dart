@@ -200,57 +200,65 @@ class _BillingScreenState extends State<BillingScreen> {
     );
   }
 
-  Widget? _buildFab() {
+  Widget? _buildAppBarAction() {
+    VoidCallback? onPressed;
+    String label = 'New';
     if (_tab == 0 && widget.user.canManageInvoices) {
-      return FloatingActionButton.extended(
-        onPressed: _showNewInvoiceChooser,
-        backgroundColor: AppleColors.blue,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: Text(_invoiceFilter == 'PI' ? 'New Proforma' : 'New Invoice'),
-      );
+      onPressed = _showNewInvoiceChooser;
+      label = _invoiceFilter == 'PI' ? 'New PI' : 'New';
+    } else if (_tab == 1 && widget.user.canCreateQuotation) {
+      onPressed = () => _openCreateDocument(isInvoice: false);
+      label = 'Quote';
+    } else if (_tab == 2 && widget.user.canCreateClient) {
+      onPressed = () => showCreateClientSheet(context, widget.viewModel);
+      label = 'Client';
     }
-    if (_tab == 1 && widget.user.canCreateQuotation) {
-      return FloatingActionButton.extended(
-        onPressed: () => _openCreateDocument(isInvoice: false),
-        backgroundColor: AppleColors.blue,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('New Quote'),
-      );
-    }
-    if (_tab == 2 && widget.user.canCreateClient) {
-      return FloatingActionButton.extended(
-        onPressed: () => showCreateClientSheet(context, widget.viewModel),
-        backgroundColor: AppleColors.blue,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.person_add_alt_1_rounded),
-        label: const Text('Add Client'),
-      );
-    }
-    return null;
+    if (onPressed == null) return null;
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: FilledButton.icon(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppleColors.blue,
+          foregroundColor: Colors.white,
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        icon: const Icon(Icons.add_rounded, size: 16),
+        label: Text(label),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final appBarAction = _buildAppBarAction();
     return Scaffold(
       appBar: AppBar(
         title: const Text('Billing & Clients'),
         actions: [
+          ?appBarAction,
           IconButton(
             onPressed: widget.viewModel.loadAll,
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
-      floatingActionButton: _buildFab(),
       body: ListenableBuilder(
         listenable: widget.viewModel,
         builder: (context, _) {
           return Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
                 child: SizedBox(
                   width: double.infinity,
                   child: SegmentedButton<int>(
@@ -287,7 +295,7 @@ class _BillingScreenState extends State<BillingScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                 child: TextField(
                   controller: _searchCtrl,
                   onChanged: (_) => setState(() {}),
@@ -297,8 +305,12 @@ class _BillingScreenState extends State<BillingScreen> {
                         : _tab == 1
                             ? 'Search quote #, client or item...'
                             : 'Search client name, phone or GSTIN...',
-                    prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                    prefixIcon: const Icon(Icons.search_rounded, size: 18),
                     isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     suffixIcon: _searchCtrl.text.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.close_rounded, size: 18),
@@ -312,17 +324,15 @@ class _BillingScreenState extends State<BillingScreen> {
                 ),
               ),
               if (_tab == 0)
-                SizedBox(
-                  height: 38,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                  child: Row(
                     children: [
                       for (final chip in [
                         ('ALL', 'All (${widget.viewModel.invoices.length})'),
                         (
                           'PI',
-                          'Proforma / PI (${widget.viewModel.invoices.where((i) => i.type.toUpperCase() == 'PROFORMA_INVOICE').length})',
+                          'PI (${widget.viewModel.invoices.where((i) => i.type.toUpperCase() == 'PROFORMA_INVOICE').length})',
                         ),
                         (
                           'TAX',
@@ -333,20 +343,45 @@ class _BillingScreenState extends State<BillingScreen> {
                           'Unpaid (${widget.viewModel.invoices.where((i) => i.paymentStatus.toUpperCase() != 'PAID').length})',
                         ),
                       ])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(chip.$2),
-                            selected: _invoiceFilter == chip.$1,
-                            onSelected: (_) =>
-                                setState(() => _invoiceFilter = chip.$1),
-                            selectedColor: AppleColors.inkPrimary,
-                            labelStyle: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: _invoiceFilter == chip.$1
-                                  ? Colors.white
-                                  : AppleColors.inkPrimary,
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              right: chip.$1 == 'UNPAID' ? 0 : 6,
+                            ),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () =>
+                                  setState(() => _invoiceFilter = chip.$1),
+                              child: Container(
+                                alignment: Alignment.center,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 7,
+                                  horizontal: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _invoiceFilter == chip.$1
+                                      ? AppleColors.inkPrimary
+                                      : Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: _invoiceFilter == chip.$1
+                                        ? AppleColors.inkPrimary
+                                        : AppleColors.border,
+                                  ),
+                                ),
+                                child: Text(
+                                  chip.$2,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: _invoiceFilter == chip.$1
+                                        ? Colors.white
+                                        : AppleColors.inkPrimary,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -693,32 +728,87 @@ class _BillingScreenState extends State<BillingScreen> {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 92),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       itemCount: items.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final inv = items[index];
-        final isPaid = inv.paymentStatus.toUpperCase() == 'PAID';
+        final statusUpper = inv.paymentStatus.toUpperCase();
+        final isPaid = statusUpper == 'PAID';
+        final isPartial = statusUpper == 'PARTIAL';
         final isProforma = inv.type.toUpperCase() == 'PROFORMA_INVOICE';
+        final showConvert = isProforma && widget.user.canManageInvoices;
+        final showPay = !isPaid && widget.user.canManageInvoices;
+
         return AppleCard(
-          padding: const EdgeInsets.all(15),
+          padding: const EdgeInsets.fromLTRB(14, 13, 14, 6),
           onTap: () => _openPortalUrl(inv.portalUrl),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Header Row: Client + Invoice # (left) | Total Amount + Badges (right)
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text(
-                      inv.customerName,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          inv.customerName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppleColors.inkPrimary,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${inv.invoiceNumber} • ${formatShortDate(inv.createdAt)}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppleColors.inkMuted,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        formatInr(inv.totalAmount),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppleColors.inkPrimary,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      if (isPartial && inv.balanceDue > 0)
+                        Text(
+                          'Due ${formatInr(inv.balanceDue)}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppleColors.red,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              // Clean Color-Coded Type & Status Pills
+              Row(
+                children: [
                   AppleBadge(
-                    label: isProforma ? 'PROFORMA' : 'TAX',
+                    label: isProforma ? 'PROFORMA PI' : 'TAX INVOICE',
                     background: isProforma
                         ? AppleColors.amberSoft
                         : AppleColors.blueSoft,
@@ -727,146 +817,184 @@ class _BillingScreenState extends State<BillingScreen> {
                   ),
                   const SizedBox(width: 6),
                   AppleBadge(
-                    label: inv.paymentStatus,
-                    background:
-                        isPaid ? AppleColors.greenSoft : AppleColors.amberSoft,
-                    foreground: isPaid ? AppleColors.green : AppleColors.amber,
+                    label: statusUpper,
+                    background: isPaid
+                        ? AppleColors.greenSoft
+                        : isPartial
+                            ? AppleColors.amberSoft
+                            : AppleColors.redSoft,
+                    foreground: isPaid
+                        ? AppleColors.green
+                        : isPartial
+                            ? AppleColors.amber
+                            : AppleColors.red,
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                '${inv.invoiceNumber} • ${formatShortDate(inv.createdAt)}',
-                style:
-                    const TextStyle(fontSize: 12, color: AppleColors.inkMuted),
-              ),
+              // Full-Width Item & Description Preview
               _buildLineItemsPreview(inv.items),
-              const SizedBox(height: 10),
+              // Primary Action Row (Equal-Width Sleek Buttons)
+              if (showConvert || showPay) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    if (showConvert)
+                      Expanded(
+                        child: _buildCompactCardButton(
+                          icon: Icons.swap_horiz_rounded,
+                          label: 'To Tax Invoice',
+                          background: AppleColors.amberSoft,
+                          foreground: AppleColors.amber,
+                          borderColor: const Color(0x33B45309),
+                          onTap: () => _showConvertProformaSheet(inv),
+                        ),
+                      ),
+                    if (showConvert && showPay) const SizedBox(width: 8),
+                    if (showPay)
+                      Expanded(
+                        child: _buildCompactCardButton(
+                          icon: Icons.payments_outlined,
+                          label: 'Record Payment',
+                          background: AppleColors.greenSoft,
+                          foreground: AppleColors.green,
+                          borderColor: const Color(0x3315803D),
+                          onTap: () => showRecordPaymentSheet(
+                            context,
+                            widget.viewModel,
+                            inv,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 8),
+              const Divider(height: 1, color: AppleColors.border),
+              // Sleek Flat Utility Footer (View | Share | Delete)
               Row(
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Total',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppleColors.inkMuted,
-                        ),
-                      ),
-                      Text(
-                        formatInr(inv.totalAmount),
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+                  Expanded(
+                    child: _buildFooterTextAction(
+                      icon: Icons.open_in_new_rounded,
+                      label: 'View',
+                      color: AppleColors.inkPrimary,
+                      onTap: () => _openPortalUrl(inv.portalUrl),
+                    ),
                   ),
-                  const SizedBox(width: 22),
-                  if (inv.balanceDue > 0)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Due',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppleColors.inkMuted,
+                  Container(width: 1, height: 18, color: AppleColors.border),
+                  Expanded(
+                    child: _buildFooterTextAction(
+                      icon: Icons.ios_share_rounded,
+                      label: 'Share',
+                      color: AppleColors.blue,
+                      onTap: () {
+                        final docType =
+                            isProforma ? 'Proforma Invoice' : 'Tax Invoice';
+                        SharePlus.instance.share(
+                          ShareParams(
+                            text:
+                                'GARVIX $docType ${inv.invoiceNumber} — ${formatInr(inv.totalAmount)}\nView & Pay Online: ${inv.portalUrl}',
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  if (widget.user.isFullAdmin) ...[
+                    Container(width: 1, height: 18, color: AppleColors.border),
+                    Expanded(
+                      child: _buildFooterTextAction(
+                        icon: Icons.delete_outline_rounded,
+                        label: 'Delete',
+                        color: AppleColors.red,
+                        onTap: () => confirmSuperAdminDelete(
+                          context,
+                          label: 'invoice ${inv.invoiceNumber}',
+                          onDelete: () => widget.viewModel.deleteRecord(
+                            entity: 'invoice',
+                            id: inv.id,
                           ),
                         ),
-                        Text(
-                          formatInr(inv.balanceDue),
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: AppleColors.red,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (isProforma && widget.user.canManageInvoices)
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppleColors.amber,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 9,
-                        ),
-                      ),
-                      onPressed: () => _showConvertProformaSheet(inv),
-                      icon: const Icon(Icons.swap_horiz_rounded, size: 16),
-                      label: const Text('Convert to Tax'),
-                    ),
-                  if (!isPaid && widget.user.canManageInvoices)
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppleColors.green,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 9,
-                        ),
-                      ),
-                      onPressed: () => showRecordPaymentSheet(
-                        context,
-                        widget.viewModel,
-                        inv,
-                      ),
-                      icon: const Icon(Icons.payments_outlined, size: 16),
-                      label: const Text('Record Payment'),
-                    ),
-                  OutlinedButton.icon(
-                    onPressed: () => _openPortalUrl(inv.portalUrl),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 15),
-                    label: const Text('View'),
-                  ),
-                  FilledButton.tonalIcon(
-                    onPressed: () {
-                      final docType = isProforma ? 'Proforma Invoice' : 'Tax Invoice';
-                      SharePlus.instance.share(
-                        ShareParams(
-                          text:
-                              'GARVIX $docType ${inv.invoiceNumber} — ${formatInr(inv.totalAmount)}\nView & Pay via UPI: ${inv.portalUrl}',
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.ios_share_rounded, size: 16),
-                    label: const Text('Share'),
-                  ),
-                  if (widget.user.isFullAdmin)
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppleColors.red,
-                        side: const BorderSide(color: Color(0x33BE123C)),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
-                        ),
-                      ),
-                      onPressed: () => confirmSuperAdminDelete(
-                        context,
-                        label: 'invoice ${inv.invoiceNumber}',
-                        onDelete: () => widget.viewModel.deleteRecord(
-                          entity: 'invoice',
-                          id: inv.id,
-                        ),
-                      ),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                      label: const Text('Delete'),
-                    ),
+                  ],
                 ],
               ),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildCompactCardButton({
+    required IconData icon,
+    required String label,
+    required Color background,
+    required Color foreground,
+    required Color borderColor,
+    required VoidCallback? onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: borderColor),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 15, color: foreground),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: foreground,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFooterTextAction({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 15, color: color),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -915,128 +1043,154 @@ class _BillingScreenState extends State<BillingScreen> {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 92),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       itemCount: items.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final q = items[index];
         final isConverted = q.status.toUpperCase() == 'CONVERTED';
         return AppleCard(
-          padding: const EdgeInsets.all(15),
+          padding: const EdgeInsets.fromLTRB(14, 13, 14, 6),
           onTap: () => _openPortalUrl(q.portalUrl),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text(
-                      q.customerName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          q.customerName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppleColors.inkPrimary,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${q.quoteNumber} • ${formatShortDate(q.createdAt)}',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppleColors.inkMuted,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  AppleBadge(
-                    label: q.status,
-                    background: isConverted
-                        ? AppleColors.greenSoft
-                        : AppleColors.blueSoft,
-                    foreground:
-                        isConverted ? AppleColors.green : AppleColors.blue,
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        formatInr(q.totalAmount),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppleColors.inkPrimary,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      AppleBadge(
+                        label: q.status,
+                        background: isConverted
+                            ? AppleColors.greenSoft
+                            : AppleColors.blueSoft,
+                        foreground:
+                            isConverted ? AppleColors.green : AppleColors.blue,
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                '${q.quoteNumber} • ${formatInr(q.totalAmount)} • ${formatShortDate(q.createdAt)}',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: AppleColors.inkSecondary,
-                ),
-              ),
               _buildLineItemsPreview(q.items),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              if (!isConverted && widget.user.canManageInvoices) ...[
+                const SizedBox(height: 10),
+                _buildCompactCardButton(
+                  icon: Icons.swap_horiz_rounded,
+                  label: 'Convert to Invoice',
+                  background: AppleColors.blueSoft,
+                  foreground: AppleColors.blue,
+                  borderColor: const Color(0x330071E3),
+                  onTap: widget.viewModel.isMutating
+                      ? null
+                      : () async {
+                          try {
+                            await widget.viewModel.convertQuotation(q.id);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Converted to Tax Invoice with UPI QR!',
+                                  ),
+                                ),
+                              );
+                              setState(() => _tab = 0);
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(e.toString())),
+                              );
+                            }
+                          }
+                        },
+                ),
+              ],
+              const SizedBox(height: 8),
+              const Divider(height: 1, color: AppleColors.border),
+              Row(
                 children: [
-                  if (!isConverted && widget.user.canManageInvoices)
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 9,
-                        ),
-                      ),
-                      onPressed: widget.viewModel.isMutating
-                          ? null
-                          : () async {
-                              try {
-                                await widget.viewModel.convertQuotation(q.id);
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Converted to Tax Invoice with UPI QR!',
-                                      ),
-                                    ),
-                                  );
-                                  setState(() => _tab = 0);
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(e.toString())),
-                                  );
-                                }
-                              }
-                            },
-                      icon: const Icon(Icons.swap_horiz_rounded, size: 17),
-                      label: const Text('Convert to Invoice'),
+                  Expanded(
+                    child: _buildFooterTextAction(
+                      icon: Icons.open_in_new_rounded,
+                      label: 'View',
+                      color: AppleColors.inkPrimary,
+                      onTap: () => _openPortalUrl(q.portalUrl),
                     ),
-                  OutlinedButton.icon(
-                    onPressed: () => _openPortalUrl(q.portalUrl),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 15),
-                    label: const Text('View'),
                   ),
-                  FilledButton.tonalIcon(
-                    onPressed: () {
-                      SharePlus.instance.share(
-                        ShareParams(
-                          text:
-                              'GARVIX Quotation ${q.quoteNumber} (${formatInr(q.totalAmount)}): ${q.portalUrl}',
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.ios_share_rounded, size: 16),
-                    label: const Text('Share'),
-                  ),
-                  if (widget.user.isFullAdmin)
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppleColors.red,
-                        side: const BorderSide(color: Color(0x33BE123C)),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
-                        ),
-                      ),
-                      onPressed: () => confirmSuperAdminDelete(
-                        context,
-                        label: 'quotation ${q.quoteNumber}',
-                        onDelete: () => widget.viewModel.deleteRecord(
-                          entity: 'quotation',
-                          id: q.id,
-                        ),
-                      ),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                      label: const Text('Delete'),
+                  Container(width: 1, height: 18, color: AppleColors.border),
+                  Expanded(
+                    child: _buildFooterTextAction(
+                      icon: Icons.ios_share_rounded,
+                      label: 'Share',
+                      color: AppleColors.blue,
+                      onTap: () {
+                        SharePlus.instance.share(
+                          ShareParams(
+                            text:
+                                'GARVIX Quotation ${q.quoteNumber} (${formatInr(q.totalAmount)}): ${q.portalUrl}',
+                          ),
+                        );
+                      },
                     ),
+                  ),
+                  if (widget.user.isFullAdmin) ...[
+                    Container(width: 1, height: 18, color: AppleColors.border),
+                    Expanded(
+                      child: _buildFooterTextAction(
+                        icon: Icons.delete_outline_rounded,
+                        label: 'Delete',
+                        color: AppleColors.red,
+                        onTap: () => confirmSuperAdminDelete(
+                          context,
+                          label: 'quotation ${q.quoteNumber}',
+                          onDelete: () => widget.viewModel.deleteRecord(
+                            entity: 'quotation',
+                            id: q.id,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ],
