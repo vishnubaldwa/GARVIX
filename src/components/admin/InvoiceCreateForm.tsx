@@ -175,7 +175,9 @@ export function InvoiceCreateForm({
 
       const data = await res.json();
       if (res.ok) {
-        router.push("/admin/invoices");
+        const targetTab =
+          invoiceType === "PROFORMA_INVOICE" ? "PI" : "TAX";
+        router.push(`/admin/clients?openClient=${customerId}&tab=${targetTab}`);
         router.refresh();
       } else {
         setError(data.error || "Failed to create invoice.");
@@ -191,17 +193,22 @@ export function InvoiceCreateForm({
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="flex items-center justify-between">
         <Link
-          href="/admin/invoices"
+          href="/admin/clients"
           className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-blue-600"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to Invoices
+          <ArrowLeft className="h-4 w-4" /> Back to Clients &amp; Billing
         </Link>
         <button
           type="submit"
           disabled={loading}
           className="flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-xs font-bold uppercase text-white shadow-sm hover:bg-blue-700 disabled:opacity-50 transition"
         >
-          <Receipt className="h-4 w-4" /> {loading ? "Generating..." : "Generate Tax Invoice & UPI QR"}
+          <Receipt className="h-4 w-4" />{" "}
+          {loading
+            ? "Generating..."
+            : invoiceType === "PROFORMA_INVOICE"
+            ? "Generate Proforma Invoice (PI)"
+            : "Generate Tax Invoice & UPI QR"}
         </button>
       </div>
 

@@ -100,15 +100,22 @@ export function ClientsHubView({
   companyName,
   isSuperAdmin,
   canManageInvoices,
+  initialOpenClientId,
+  initialOpenTab,
 }: {
   clients: ClientHubRecord[];
   companyName: string;
   isSuperAdmin: boolean;
   canManageInvoices: boolean;
+  initialOpenClientId?: string;
+  initialOpenTab?: ClientTabKey;
 }) {
   const [search, setSearch] = useState("");
   const [openTabs, setOpenTabs] = useState<Record<string, ClientTabKey | null>>(
-    {}
+    () =>
+      initialOpenClientId && initialOpenTab
+        ? { [initialOpenClientId]: initialOpenTab }
+        : {}
   );
 
   const toggleTab = (clientId: string, tab: ClientTabKey) => {

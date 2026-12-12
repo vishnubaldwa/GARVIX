@@ -26,7 +26,6 @@ import {
   Globe,
   CalendarClock,
   FileText,
-  FileCheck2,
   ChevronDown,
   ChevronRight,
 } from "lucide-react";
@@ -57,30 +56,8 @@ interface NavGroup {
 const DAILY_CORE_ITEMS: NavItem[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, hideForViewer: true },
   {
-    href: "/admin/quotations",
-    label: "Quotations",
-    icon: FileSpreadsheet,
-    requiredPermission: "CAN_CREATE_QUOTATION",
-  },
-  {
-    href: "/admin/invoices?type=PI",
-    matchPath: "/admin/invoices",
-    matchQueryType: "PI",
-    label: "Proforma Invoices (PI)",
-    icon: FileCheck2,
-    requiredPermission: "CAN_MANAGE_INVOICES",
-  },
-  {
-    href: "/admin/invoices?type=TAX",
-    matchPath: "/admin/invoices",
-    matchQueryType: "TAX",
-    label: "Tax Invoices",
-    icon: Receipt,
-    requiredPermission: "CAN_MANAGE_INVOICES",
-  },
-  {
     href: "/admin/clients",
-    label: "Clients",
+    label: "Clients & Billing",
     icon: Building2,
     requiredPermission: "CAN_CREATE_CLIENT",
   },
@@ -104,6 +81,18 @@ const COLLAPSIBLE_GROUPS: NavGroup[] = [
     title: "Finance & GST",
     collapsible: true,
     items: [
+      {
+        href: "/admin/invoices",
+        label: "All Invoices (PI & Tax)",
+        icon: Receipt,
+        requiredPermission: "CAN_MANAGE_INVOICES",
+      },
+      {
+        href: "/admin/quotations",
+        label: "All Quotations",
+        icon: FileSpreadsheet,
+        requiredPermission: "CAN_CREATE_QUOTATION",
+      },
       {
         href: "/admin/outstanding",
         label: "Outstanding Dues",

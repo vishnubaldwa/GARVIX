@@ -21,7 +21,7 @@ import { useEffect, useRef, useState } from "react";
 const PAGE_TITLES: Record<string, string> = {
   "/admin": "Dashboard",
   "/admin/documents": "Company Vault & Docs",
-  "/admin/clients": "Clients",
+  "/admin/clients": "Clients & Billing",
   "/admin/quotations": "Quotations",
   "/admin/leads": "Website Leads",
   "/admin/website-clients": "Website Logos (garvix.in)",

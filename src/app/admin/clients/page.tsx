@@ -11,7 +11,21 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminClientsPage() {
+export default async function AdminClientsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ openClient?: string; tab?: string }>;
+}) {
+  const sp = await searchParams;
+  const initialOpenClientId = sp.openClient?.trim() || undefined;
+  const rawTab = (sp.tab || "").toUpperCase();
+  const initialOpenTab =
+    rawTab === "QUOTATIONS" ||
+    rawTab === "PI" ||
+    rawTab === "TAX" ||
+    rawTab === "PENDING"
+      ? rawTab
+      : undefined;
   const [session, company, customers] = await Promise.all([
     getSession(),
     getCompanySettings(),
@@ -164,6 +178,8 @@ export default async function AdminClientsPage() {
         companyName={company.name}
         isSuperAdmin={isSuperAdmin}
         canManageInvoices={canManageInvoices}
+        initialOpenClientId={initialOpenClientId}
+        initialOpenTab={initialOpenTab}
       />
     </div>
   );
