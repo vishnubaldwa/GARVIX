@@ -35,19 +35,26 @@ export function InvoiceCreateForm({
   customers,
   products,
   initialType = "TAX_INVOICE",
+  initialCustomerId,
   templates = [],
 }: {
   customers: CustomerOption[];
   products: ProductOption[];
   initialType?: string;
+  initialCustomerId?: string;
   templates?: TermsOption[];
 }) {
   const router = useRouter();
   const defaultTemplate =
     templates.find((t) => t.isDefault) || templates[0] || null;
+  const resolvedInitialCustomer =
+    (initialCustomerId &&
+      customers.find((c) => c.id === initialCustomerId)?.id) ||
+    customers[0]?.id ||
+    "";
   const [customerList, setCustomerList] = useState<CustomerOption[]>(customers);
   const [productList, setProductList] = useState<ProductOption[]>(products);
-  const [customerId, setCustomerId] = useState(customers[0]?.id || "");
+  const [customerId, setCustomerId] = useState(resolvedInitialCustomer);
   const [invoiceType, setInvoiceType] = useState(initialType);
   const [allowCardPayment, setAllowCardPayment] = useState(true);
   const [showEway, setShowEway] = useState(false);

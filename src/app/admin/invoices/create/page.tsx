@@ -7,10 +7,11 @@ export const dynamic = "force-dynamic";
 export default async function AdminCreateInvoicePage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string }>;
+  searchParams: Promise<{ type?: string; clientId?: string }>;
 }) {
   const params = await searchParams;
   const rawType = (params.type || "").toUpperCase();
+  const initialCustomerId = params.clientId?.trim() || undefined;
   const initialType =
     rawType === "PROFORMA_INVOICE" || rawType === "PI"
       ? "PROFORMA_INVOICE"
@@ -56,6 +57,7 @@ export default async function AdminCreateInvoicePage({
         customers={customers}
         products={products}
         initialType={initialType}
+        initialCustomerId={initialCustomerId}
         templates={templates.map((t) => ({
           id: t.id,
           title: t.title,

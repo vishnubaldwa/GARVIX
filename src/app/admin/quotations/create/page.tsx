@@ -4,7 +4,14 @@ import { QuotationCreateForm } from "@/components/admin/QuotationCreateForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminCreateQuotationPage() {
+export default async function AdminCreateQuotationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ clientId?: string }>;
+}) {
+  const sp = await searchParams;
+  const initialCustomerId = sp.clientId?.trim() || undefined;
+
   const [customers, products, templates] = await Promise.all([
     prisma.customer.findMany({
       orderBy: { companyName: "asc" },
@@ -42,6 +49,7 @@ export default async function AdminCreateQuotationPage() {
       <QuotationCreateForm
         customers={customers}
         products={products}
+        initialCustomerId={initialCustomerId}
         templates={templates.map((t) => ({
           id: t.id,
           title: t.title,

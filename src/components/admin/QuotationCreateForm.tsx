@@ -39,18 +39,25 @@ interface ProductOption {
 export function QuotationCreateForm({
   customers,
   products,
+  initialCustomerId,
   templates = [],
 }: {
   customers: CustomerOption[];
   products: ProductOption[];
+  initialCustomerId?: string;
   templates?: TermsOption[];
 }) {
   const router = useRouter();
   const defaultTemplate =
     templates.find((t) => t.isDefault) || templates[0] || null;
+  const resolvedInitialCustomer =
+    (initialCustomerId &&
+      customers.find((c) => c.id === initialCustomerId)?.id) ||
+    customers[0]?.id ||
+    "";
   const [customerList, setCustomerList] = useState<CustomerOption[]>(customers);
   const [productList, setProductList] = useState<ProductOption[]>(products);
-  const [customerId, setCustomerId] = useState(customers[0]?.id || "");
+  const [customerId, setCustomerId] = useState(resolvedInitialCustomer);
   const [validUntilDays, setValidUntilDays] = useState(15);
   const [selectedTemplateId, setSelectedTemplateId] = useState(
     defaultTemplate?.id || ""
