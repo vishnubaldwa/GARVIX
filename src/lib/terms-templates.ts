@@ -126,7 +126,7 @@ export const DEFAULT_TERMS_TEMPLATES: DefaultTermsSeed[] = [
 7. Validity & Jurisdiction: Quotation valid for 15 days. Advance is non-refundable once work commences. Subject to Haryana Jurisdiction.`,
   },
 
-  // --- C. HARDWARE, AMC & GENERAL (3) ---
+  // --- C. HARDWARE, AMC, VISITS & GENERAL (4) ---
   {
     slug: "rfid-hardware-installation",
     title: "RFID Hardware & Installation",
@@ -158,6 +158,20 @@ export const DEFAULT_TERMS_TEMPLATES: DefaultTermsSeed[] = [
 3. Validity: Quotation valid for 15 days from issue date.
 4. Jurisdiction: Subject to the exclusive jurisdiction of the courts of Haryana, India.`,
   },
+  {
+    slug: "on-site-visit-consultation",
+    title: "On-Site Visit & Technical Consultation",
+    category: "HARDWARE_GENERAL",
+    displayOrder: 12,
+    content: `1. Visit Fee & Coverage: Visiting charges cover the engineer's on-site presence, technical consultation, troubleshooting, system setup, or training for 1 working day (up to 8 hours) within Delhi-NCR. Charges are non-refundable once the visit is conducted.
+2. Payment Terms & GST: 100% payable within 7 days of invoice issue. GST @ 18% (IGST/CGST+SGST as applicable) shall be charged extra.
+3. Client-Side Readiness: Client shall ensure timely site access, system/server credentials, internet connectivity, and availability of concerned staff. Full visiting charges remain payable if work is delayed or incomplete due to client-side dependencies.
+4. Exclusions: New software development/modifications, hardware components, spare parts, cables, or third-party licenses/subscriptions are excluded and shall be quoted and billed separately.
+5. Outstation Travel & Overtime: Visits outside Delhi-NCR require prior approval; travel (air/rail/cab), boarding, and lodging expenses shall be billed at actuals. Extended hours beyond 8 hours/day or late-night/holiday visits may attract additional charges.
+6. Cancellation / Rescheduling: Any cancellation or rescheduling must be informed at least 24 hours prior to the scheduled visit; same-day cancellations after dispatch may attract a 50% visit charge.
+7. Data Backup & Liability: Client is advised to maintain backups of existing systems/data prior to any on-site intervention. GARVIX shall not be liable for pre-existing hardware/third-party software failures or indirect losses.
+8. Jurisdiction: All disputes are subject to the exclusive jurisdiction of the courts of Gurugram, Haryana, India.`,
+  },
 ];
 
 let seedPromise: Promise<void> | null = null;
@@ -167,19 +181,39 @@ export async function ensureDefaultTermsTemplates(): Promise<void> {
     seedPromise = (async () => {
       try {
         const count = await prisma.termsTemplate.count();
-        if (count > 0) return;
+        if (count === 0) {
+          for (const tpl of DEFAULT_TERMS_TEMPLATES) {
+            await prisma.termsTemplate.upsert({
+              where: { slug: tpl.slug },
+              update: {},
+              create: {
+                slug: tpl.slug,
+                title: tpl.title,
+                category: tpl.category,
+                content: tpl.content,
+                isDefault: Boolean(tpl.isDefault),
+                displayOrder: tpl.displayOrder,
+              },
+            });
+          }
+          return;
+        }
 
-        for (const tpl of DEFAULT_TERMS_TEMPLATES) {
+        // Ensure newly introduced built-in templates exist on existing databases
+        const visitTpl = DEFAULT_TERMS_TEMPLATES.find(
+          (t) => t.slug === "on-site-visit-consultation"
+        );
+        if (visitTpl) {
           await prisma.termsTemplate.upsert({
-            where: { slug: tpl.slug },
+            where: { slug: visitTpl.slug },
             update: {},
             create: {
-              slug: tpl.slug,
-              title: tpl.title,
-              category: tpl.category,
-              content: tpl.content,
-              isDefault: Boolean(tpl.isDefault),
-              displayOrder: tpl.displayOrder,
+              slug: visitTpl.slug,
+              title: visitTpl.title,
+              category: visitTpl.category,
+              content: visitTpl.content,
+              isDefault: false,
+              displayOrder: visitTpl.displayOrder,
             },
           });
         }
