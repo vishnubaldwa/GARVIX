@@ -26,6 +26,7 @@ export default async function AdminClientsPage({
     rawTab === "PENDING"
       ? rawTab
       : undefined;
+
   const [session, company, customers] = await Promise.all([
     getSession(),
     getCompanySettings(),

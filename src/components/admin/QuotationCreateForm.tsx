@@ -159,9 +159,11 @@ export function QuotationCreateForm({
       const data = await res.json();
       if (res.ok) {
         if (initialCustomerId) {
-          router.push(`/admin/clients?openClient=${customerId}&tab=QUOTATIONS`);
+          router.push(
+            `/admin/clients?openClient=${encodeURIComponent(customerId)}&tab=QUOTATIONS`
+          );
         } else {
-          router.push("/admin/clients");
+          router.push("/admin/quotations");
         }
         router.refresh();
       } else {
@@ -178,10 +180,11 @@ export function QuotationCreateForm({
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="flex items-center justify-between">
         <Link
-          href="/admin/clients"
+          href={initialCustomerId ? "/admin/clients" : "/admin/quotations"}
           className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-blue-600"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to Clients &amp; Billing
+          <ArrowLeft className="h-4 w-4" />{" "}
+          {initialCustomerId ? "Back to Clients & Billing" : "Back to Quotations"}
         </Link>
         <button
           type="submit"
