@@ -6,9 +6,14 @@ import { Footer } from "@/components/public/Footer";
 import { ContactForm } from "@/components/public/ContactForm";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { BLOG_POSTS, getBlogPostBySlug } from "@/lib/blog-posts";
-import { buildBreadcrumbSchema, COMPANY_LEGAL_NAME, SITE_URL } from "@/lib/seo";
+import {
+  buildBreadcrumbSchema,
+  buildFaqSchema,
+  COMPANY_LEGAL_NAME,
+  SITE_URL,
+} from "@/lib/seo";
 import { getCompanySettings, getPublicWebsitePhone } from "@/lib/settings";
-import { ArrowLeft, ArrowRight, Calendar, CheckCircle2, Clock } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calendar, CheckCircle2, Clock, HelpCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -81,21 +86,43 @@ export default async function BlogPostPage({
       "@type": "WebPage",
       "@id": `${SITE_URL}/blog/${post.slug}`,
     },
+    ...(post.aboutOrganization
+      ? {
+          about: {
+            "@type": "Organization",
+            name: post.aboutOrganization.name,
+            ...(post.aboutOrganization.alternateName
+              ? { alternateName: post.aboutOrganization.alternateName }
+              : {}),
+            ...(post.aboutOrganization.url ? { url: post.aboutOrganization.url } : {}),
+            ...(post.aboutOrganization.location
+              ? {
+                  address: {
+                    "@type": "PostalAddress",
+                    streetAddress: post.aboutOrganization.location,
+                    addressCountry: "IN",
+                  },
+                }
+              : {}),
+          },
+        }
+      : {}),
     keywords: post.keywords.join(", "),
   };
 
+  const jsonLdItems: Record<string, unknown>[] = [
+    buildBreadcrumbSchema([
+      { name: "Home", path: "/" },
+      { name: "Guides & Insights", path: "/blog" },
+      { name: post.category, path: `/blog/${post.slug}` },
+    ]),
+    articleSchema,
+    ...(post.faqs && post.faqs.length > 0 ? [buildFaqSchema(post.faqs)] : []),
+  ];
+
   return (
     <div className="min-h-screen bg-white text-[#1d1d1f] selection:bg-[#0071e3] selection:text-white antialiased">
-      <JsonLd
-        data={[
-          buildBreadcrumbSchema([
-            { name: "Home", path: "/" },
-            { name: "Guides & Insights", path: "/blog" },
-            { name: post.category, path: `/blog/${post.slug}` },
-          ]),
-          articleSchema,
-        ]}
-      />
+      <JsonLd data={jsonLdItems} />
       <Navbar />
 
       <article className="pt-8 pb-16 sm:pt-12 sm:pb-20">
@@ -191,6 +218,33 @@ export default async function BlogPostPage({
               </section>
             ))}
           </div>
+
+          {/* Optional FAQ Section (Backed by FAQPage JSON-LD) */}
+          {post.faqs && post.faqs.length > 0 && (
+            <section className="mt-12 pt-8 border-t border-black/[0.08] space-y-5">
+              <div className="flex items-center gap-2">
+                <HelpCircle className="h-5 w-5 text-[#0071e3]" />
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#1d1d1f]">
+                  Frequently Asked Questions
+                </h2>
+              </div>
+              <div className="space-y-3.5">
+                {post.faqs.map((faq) => (
+                  <div
+                    key={faq.question}
+                    className="rounded-2xl border border-black/[0.06] bg-[#fbfbfd] p-5 space-y-1.5"
+                  >
+                    <h3 className="text-sm sm:text-base font-bold text-[#1d1d1f]">
+                      {faq.question}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[#424245] leading-relaxed">
+                      {faq.answer}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Product CTA Banner */}
           <div className="mt-12 rounded-3xl bg-[#1d1d1f] text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
