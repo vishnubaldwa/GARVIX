@@ -12,6 +12,7 @@ import 'ui/core/theme/apple_theme.dart';
 import 'ui/features/auth/view_models/auth_view_model.dart';
 import 'ui/features/auth/views/login_screen.dart';
 import 'ui/features/shell/views/admin_shell_screen.dart';
+import 'ui/features/splash/views/splash_video_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,6 +36,7 @@ class _GarvixAdminAppState extends State<GarvixAdminApp> {
   late final ErpRepository _erpRepository;
   late final TeamRepository _teamRepository;
   late final AuthViewModel _authViewModel;
+  bool _splashCompleted = false;
 
   @override
   void initState() {
@@ -68,9 +70,21 @@ class _GarvixAdminAppState extends State<GarvixAdminApp> {
       home: ListenableBuilder(
         listenable: _authViewModel,
         builder: (context, _) {
-          if (_authViewModel.isInitializing) {
-            return const Scaffold(
-              backgroundColor: AppleColors.canvas,
+          final Widget activeScreen;
+
+          if (!_splashCompleted) {
+            activeScreen = SplashVideoScreen(
+              key: const ValueKey('garvix-splash-video'),
+              onCompleted: () {
+                if (mounted && !_splashCompleted) {
+                  setState(() => _splashCompleted = true);
+                }
+              },
+            );
+          } else if (_authViewModel.isInitializing) {
+            activeScreen = const Scaffold(
+              key: ValueKey('garvix-auth-loading'),
+              backgroundColor: SplashVideoScreen.backdropColor,
               body: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -89,22 +103,30 @@ class _GarvixAdminAppState extends State<GarvixAdminApp> {
                 ),
               ),
             );
+          } else if (_authViewModel.user == null) {
+            activeScreen = LoginScreen(
+              key: const ValueKey('garvix-login'),
+              viewModel: _authViewModel,
+            );
+          } else {
+            activeScreen = AdminShellScreen(
+              key: const ValueKey('garvix-admin-shell'),
+              user: _authViewModel.user!,
+              serverUrl: _authViewModel.serverUrl,
+              dashboardRepository: _dashboardRepository,
+              vaultRepository: _vaultRepository,
+              crmRepository: _crmRepository,
+              erpRepository: _erpRepository,
+              teamRepository: _teamRepository,
+              onSignOut: _authViewModel.signOut,
+            );
           }
 
-          final user = _authViewModel.user;
-          if (user == null) {
-            return LoginScreen(viewModel: _authViewModel);
-          }
-
-          return AdminShellScreen(
-            user: user,
-            serverUrl: _authViewModel.serverUrl,
-            dashboardRepository: _dashboardRepository,
-            vaultRepository: _vaultRepository,
-            crmRepository: _crmRepository,
-            erpRepository: _erpRepository,
-            teamRepository: _teamRepository,
-            onSignOut: _authViewModel.signOut,
+          return AnimatedSwitcher(
+            duration: const Duration(milliseconds: 380),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            child: activeScreen,
           );
         },
       ),
