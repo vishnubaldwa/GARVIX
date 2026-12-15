@@ -4,7 +4,8 @@ import Link from "next/link";
 import { ArrowRight, PhoneCall, Sparkles, ShieldCheck } from "lucide-react";
 
 export function CallToActionBanner({ phone }: { phone?: string }) {
-  const cleanPhone = phone ? phone.replace(/[^0-9+]/g, "") : "+919876543210";
+  const displayPhone = (phone || "").trim();
+  const cleanPhone = displayPhone ? displayPhone.replace(/[^0-9+]/g, "") : "";
 
   return (
     <section className="py-24 border-t border-cyan-500/20 bg-[#07090e] relative overflow-hidden">
@@ -38,13 +39,15 @@ export function CallToActionBanner({ phone }: { phone?: string }) {
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
 
-            <Link
-              href={`tel:${cleanPhone}`}
-              className="flex w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl border border-cyan-500/40 bg-cyan-950/40 px-8 py-4 text-sm font-bold text-cyan-300 backdrop-blur-md transition hover:border-cyan-400 hover:bg-cyan-500/10"
-            >
-              <PhoneCall className="h-4 w-4 text-cyan-400" />
-              <span>Contact GARVIX: {phone || "+91 98765 43210"}</span>
-            </Link>
+            {displayPhone && (
+              <Link
+                href={`tel:${cleanPhone}`}
+                className="flex w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl border border-cyan-500/40 bg-cyan-950/40 px-8 py-4 text-sm font-bold text-cyan-300 backdrop-blur-md transition hover:border-cyan-400 hover:bg-cyan-500/10"
+              >
+                <PhoneCall className="h-4 w-4 text-cyan-400" />
+                <span>Contact GARVIX: {displayPhone}</span>
+              </Link>
+            )}
           </div>
 
           <div className="mt-10 pt-8 border-t border-slate-800/80 flex flex-wrap items-center justify-center gap-8 text-xs text-slate-400">

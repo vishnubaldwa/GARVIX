@@ -16,6 +16,7 @@ import {
   CreditCard,
   Copy,
   Check,
+  Globe,
 } from "lucide-react";
 
 export function AdminSettingsView({
@@ -34,6 +35,7 @@ export function AdminSettingsView({
     cin?: string | null;
     email: string;
     phone: string;
+    showPhoneOnWebsite?: boolean;
     address: string;
     upiId: string;
     upiName: string;
@@ -57,8 +59,16 @@ export function AdminSettingsView({
 
   // Profile editing state
   const [editingProfile, setEditingProfile] = useState(false);
-  const [profileData, setProfileData] = useState(companyInfo);
+  const [savedProfile, setSavedProfile] = useState({
+    ...companyInfo,
+    showPhoneOnWebsite: Boolean(companyInfo.showPhoneOnWebsite),
+  });
+  const [profileData, setProfileData] = useState({
+    ...companyInfo,
+    showPhoneOnWebsite: Boolean(companyInfo.showPhoneOnWebsite),
+  });
   const [savingProfile, setSavingProfile] = useState(false);
+  const [togglingWebsitePhone, setTogglingWebsitePhone] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState("");
   const [profileError, setProfileError] = useState("");
 
@@ -180,6 +190,42 @@ export function AdminSettingsView({
     }
   };
 
+  const handleToggleWebsitePhone = async (nextChecked: boolean) => {
+    setTogglingWebsitePhone(true);
+    setProfileSuccess("");
+    setProfileError("");
+
+    const prevChecked = Boolean(profileData.showPhoneOnWebsite);
+    setProfileData((prev) => ({ ...prev, showPhoneOnWebsite: nextChecked }));
+
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ showPhoneOnWebsite: nextChecked }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        const synced = Boolean(data.settings?.showPhoneOnWebsite ?? nextChecked);
+        setProfileData((prev) => ({ ...prev, showPhoneOnWebsite: synced }));
+        setSavedProfile((prev) => ({ ...prev, showPhoneOnWebsite: synced }));
+        setProfileSuccess(
+          synced
+            ? "Mobile number is now visible on public website (garvix.in)."
+            : "Mobile number is now hidden from public website (garvix.in). Invoices & Letterhead keep it."
+        );
+      } else {
+        setProfileData((prev) => ({ ...prev, showPhoneOnWebsite: prevChecked }));
+        setProfileError(data.error || "Failed to update website phone visibility.");
+      }
+    } catch {
+      setProfileData((prev) => ({ ...prev, showPhoneOnWebsite: prevChecked }));
+      setProfileError("Network error while updating website phone visibility.");
+    } finally {
+      setTogglingWebsitePhone(false);
+    }
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingProfile(true);
@@ -194,7 +240,16 @@ export function AdminSettingsView({
       });
       const data = await res.json();
       if (res.ok) {
-        setProfileSuccess("Company profile & UPI settings updated in database!");
+        const merged = {
+          ...profileData,
+          ...(data.settings || {}),
+          showPhoneOnWebsite: Boolean(
+            data.settings?.showPhoneOnWebsite ?? profileData.showPhoneOnWebsite
+          ),
+        };
+        setProfileData(merged);
+        setSavedProfile(merged);
+        setProfileSuccess("Company profile & website settings updated in database!");
         setEditingProfile(false);
       } else {
         setProfileError(data.error || "Failed to update settings.");
@@ -274,7 +329,7 @@ export function AdminSettingsView({
                   type="button"
                   onClick={() => {
                     setEditingProfile(false);
-                    setProfileData(companyInfo);
+                    setProfileData(savedProfile);
                   }}
                   className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
                 >
@@ -390,6 +445,33 @@ export function AdminSettingsView({
                   </div>
 
                   <div className="sm:col-span-2">
+                    <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 cursor-pointer">
+                      <div className="flex items-start gap-2.5">
+                        <Globe className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-bold text-slate-900 block">
+                            Show Mobile Number on Public Website (garvix.in)
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            Uncheck to hide phone on Enquiry Form, Footer, Contact, About &amp; SEO. Invoices &amp; Letterhead always show it.
+                          </span>
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(profileData.showPhoneOnWebsite)}
+                        onChange={(e) =>
+                          setProfileData({
+                            ...profileData,
+                            showPhoneOnWebsite: e.target.checked,
+                          })
+                        }
+                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 shrink-0"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="sm:col-span-2">
                     <label className="block text-slate-700 font-semibold mb-1">Registered Address *</label>
                     <textarea
                       rows={2}
@@ -469,7 +551,7 @@ export function AdminSettingsView({
                     type="button"
                     onClick={() => {
                       setEditingProfile(false);
-                      setProfileData(companyInfo);
+                      setProfileData(savedProfile);
                     }}
                     className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
                   >
@@ -510,6 +592,44 @@ export function AdminSettingsView({
                 <div className="sm:col-span-2">
                   <label className="block text-slate-500 font-semibold mb-1">Registered Business Address</label>
                   <div className="text-slate-800">{profileData.address}</div>
+                </div>
+
+                <div className="sm:col-span-2 pt-2 border-t border-slate-100">
+                  <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-slate-50 px-3.5 py-3 cursor-pointer transition">
+                    <div className="flex items-start gap-2.5">
+                      <Globe className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-slate-900">
+                            Show Mobile Number on Public Website
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              profileData.showPhoneOnWebsite
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-amber-50 text-amber-700 border border-amber-200"
+                            }`}
+                          >
+                            {togglingWebsitePhone
+                              ? "Updating..."
+                              : profileData.showPhoneOnWebsite
+                              ? "Visible on Site"
+                              : "Hidden on Site"}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-500 block mt-0.5">
+                          Controls phone visibility on garvix.in (Enquiry Form, Footer, Contact, About &amp; Google SEO). Invoices, Quotations &amp; Letterhead always retain your official phone.
+                        </span>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      disabled={togglingWebsitePhone}
+                      checked={Boolean(profileData.showPhoneOnWebsite)}
+                      onChange={(e) => handleToggleWebsitePhone(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 shrink-0 disabled:opacity-50"
+                    />
+                  </label>
                 </div>
               </div>
             )}

@@ -14,7 +14,7 @@ import {
   SITE_URL,
   type FaqItem,
 } from "@/lib/seo";
-import { getCompanySettings } from "@/lib/settings";
+import { getCompanySettings, getPublicWebsitePhone } from "@/lib/settings";
 import {
   ArrowLeft,
   Barcode,
@@ -344,7 +344,7 @@ export default async function ErpSoftwarePage() {
           <ContactForm
             defaultRequirement="Business ERP & Mobile App"
             companyInfo={{
-              phone: company.phone,
+              phone: getPublicWebsitePhone(company),
               email: company.email,
               state: company.state,
             }}

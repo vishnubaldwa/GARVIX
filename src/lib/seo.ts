@@ -29,7 +29,9 @@ export function buildOrganizationSchema(company: CompanySettingsData) {
     description:
       "GARVIX Software Solutions Private Limited builds Retail POS & Store ERP, Restaurant & Café QR POS with Live KDS, Complete Business ERP with Flutter Android App, and turnkey UHF RFID Hardware + Software ecosystems across India.",
     email: company.email || "info@garvix.in",
-    telephone: company.phone || "+91 98765 43210",
+    ...(company.showPhoneOnWebsite && company.phone?.trim()
+      ? { telephone: company.phone.trim() }
+      : {}),
     taxID: company.gstin || undefined,
     identifier: {
       "@type": "PropertyValue",

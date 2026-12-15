@@ -7,8 +7,10 @@ import { ContactForm } from "@/components/public/ContactForm";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { BLOG_POSTS, getBlogPostBySlug } from "@/lib/blog-posts";
 import { buildBreadcrumbSchema, COMPANY_LEGAL_NAME, SITE_URL } from "@/lib/seo";
-import { getCompanySettings } from "@/lib/settings";
+import { getCompanySettings, getPublicWebsitePhone } from "@/lib/settings";
 import { ArrowLeft, ArrowRight, Calendar, CheckCircle2, Clock } from "lucide-react";
+
+export const dynamic = "force-dynamic";
 
 export function generateStaticParams() {
   return BLOG_POSTS.map((post) => ({ slug: post.slug }));
@@ -248,7 +250,7 @@ export default async function BlogPostPage({
           <ContactForm
             defaultRequirement={post.defaultEnquiryRequirement}
             companyInfo={{
-              phone: company.phone,
+              phone: getPublicWebsitePhone(company),
               email: company.email,
               state: company.state,
             }}

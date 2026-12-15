@@ -432,6 +432,7 @@ class CompanySettingsModel {
     required this.gstin,
     required this.email,
     required this.phone,
+    this.showPhoneOnWebsite = false,
     required this.address,
     required this.upiId,
     required this.upiName,
@@ -447,6 +448,7 @@ class CompanySettingsModel {
   final String gstin;
   final String email;
   final String phone;
+  final bool showPhoneOnWebsite;
   final String address;
   final String upiId;
   final String upiName;
@@ -463,6 +465,7 @@ class CompanySettingsModel {
       gstin: (json['gstin'] ?? '').toString(),
       email: (json['email'] ?? '').toString(),
       phone: (json['phone'] ?? '').toString(),
+      showPhoneOnWebsite: json['showPhoneOnWebsite'] == true,
       address: (json['address'] ?? '').toString(),
       upiId: (json['upiId'] ?? '').toString(),
       upiName: (json['upiName'] ?? '').toString(),
@@ -480,6 +483,7 @@ class CompanySettingsModel {
         'gstin': gstin,
         'email': email,
         'phone': phone,
+        'showPhoneOnWebsite': showPhoneOnWebsite,
         'address': address,
         'upiId': upiId,
         'upiName': upiName,

@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Mail, Phone, MapPin, ShieldCheck, ArrowUpRight } from "lucide-react";
 import { GarvixLogoMark } from "@/components/brand/GarvixLogo";
-import { getCompanySettings } from "@/lib/settings";
+import { getCompanySettings, getPublicWebsitePhone } from "@/lib/settings";
 import { COMPANY_CIN } from "@/lib/seo";
 
 export async function Footer() {
   const company = await getCompanySettings();
-  const cleanPhone = company.phone ? company.phone.replace(/[^0-9+]/g, "") : "";
+  const publicPhone = getPublicWebsitePhone(company);
+  const cleanPhone = publicPhone ? publicPhone.replace(/[^0-9+]/g, "") : "";
 
   return (
     <footer className="border-t border-black/[0.06] bg-[#f5f5f7] text-[#424245] text-xs">
@@ -139,14 +140,14 @@ export async function Footer() {
                   {company.email}
                 </a>
               </div>
-              {company.phone && (
+              {publicPhone && (
                 <div className="flex items-center gap-2">
                   <Phone className="h-3.5 w-3.5 shrink-0 text-[#1d1d1f]" />
                   <a
                     href={`tel:${cleanPhone}`}
                     className="hover:text-[#1d1d1f] transition font-mono"
                   >
-                    {company.phone}
+                    {publicPhone}
                   </a>
                 </div>
               )}

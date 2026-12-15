@@ -12,7 +12,7 @@ import {
   SITE_URL,
   type FaqItem,
 } from "@/lib/seo";
-import { getCompanySettings } from "@/lib/settings";
+import { getCompanySettings, getPublicWebsitePhone } from "@/lib/settings";
 import {
   ArrowLeft,
   Check,
@@ -327,7 +327,7 @@ export default async function RfidJewelleryPage() {
           <ContactForm
             defaultRequirement="RFID Jewellery"
             companyInfo={{
-              phone: company.phone,
+              phone: getPublicWebsitePhone(company),
               email: company.email,
               state: company.state,
             }}

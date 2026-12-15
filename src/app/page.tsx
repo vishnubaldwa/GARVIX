@@ -9,7 +9,7 @@ import { SmartProductsCarousel } from "@/components/public/SmartProductsCarousel
 import { JsonLd } from "@/components/seo/JsonLd";
 import { FaqSection } from "@/components/seo/FaqSection";
 import { buildVideoSchema, type FaqItem } from "@/lib/seo";
-import { getCompanySettings } from "@/lib/settings";
+import { getCompanySettings, getPublicWebsitePhone } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import {
   Cpu,
@@ -953,7 +953,7 @@ export default async function HomePage() {
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <ContactForm
             companyInfo={{
-              phone: company.phone,
+              phone: getPublicWebsitePhone(company),
               email: company.email,
               state: company.state,
             }}

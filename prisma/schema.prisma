@@ -379,6 +379,7 @@ model CompanySetting {
   cin                 String?   @default("U62011HR2026PTC152223")
   email               String    @default("contact@garvix.in")
   phone               String    @default("+91 98765 43210")
+  showPhoneOnWebsite  Boolean   @default(false)
   address             String    @default("Cyber Hub, Sector 24, Gurugram, Haryana - 122002")
   upiId               String    @default("garvix@upi")
   upiName             String    @default("GARVIX TECHNOLOGIES")

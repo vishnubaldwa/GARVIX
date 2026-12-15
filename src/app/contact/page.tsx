@@ -2,7 +2,7 @@ import { Metadata } from "next";
 import { Navbar } from "@/components/public/Navbar";
 import { Footer } from "@/components/public/Footer";
 import { ContactForm } from "@/components/public/ContactForm";
-import { getCompanySettings } from "@/lib/settings";
+import { getCompanySettings, getPublicWebsitePhone } from "@/lib/settings";
 import {
   Phone,
   Mail,
@@ -26,7 +26,8 @@ export const dynamic = "force-dynamic";
 
 export default async function ContactPage() {
   const company = await getCompanySettings();
-  const cleanPhone = company.phone ? company.phone.replace(/[^0-9+]/g, "") : "";
+  const publicPhone = getPublicWebsitePhone(company);
+  const cleanPhone = publicPhone ? publicPhone.replace(/[^0-9+]/g, "") : "";
 
   const faqs = [
     {
@@ -77,7 +78,7 @@ export default async function ContactPage() {
             <div className="lg:col-span-7">
               <ContactForm
                 companyInfo={{
-                  phone: company.phone,
+                  phone: publicPhone,
                   email: company.email,
                   state: company.state,
                 }}
@@ -101,18 +102,20 @@ export default async function ContactPage() {
                 </div>
 
                 <div className="space-y-4 text-xs">
-                  <div className="flex items-start gap-3.5 p-3.5 rounded-2xl border border-slate-800 bg-[#060a14]">
-                    <Phone className="h-5 w-5 text-cyan-400 shrink-0 mt-0.5" />
-                    <div>
-                      <span className="text-slate-400 font-medium block text-[11px]">Direct Phone & WhatsApp:</span>
-                      <a
-                        href={`tel:${cleanPhone}`}
-                        className="text-white hover:text-cyan-300 font-mono font-bold text-sm transition"
-                      >
-                        {company.phone}
-                      </a>
+                  {publicPhone && (
+                    <div className="flex items-start gap-3.5 p-3.5 rounded-2xl border border-slate-800 bg-[#060a14]">
+                      <Phone className="h-5 w-5 text-cyan-400 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="text-slate-400 font-medium block text-[11px]">Direct Phone & WhatsApp:</span>
+                        <a
+                          href={`tel:${cleanPhone}`}
+                          className="text-white hover:text-cyan-300 font-mono font-bold text-sm transition"
+                        >
+                          {publicPhone}
+                        </a>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   <div className="flex items-start gap-3.5 p-3.5 rounded-2xl border border-slate-800 bg-[#060a14]">
                     <Mail className="h-5 w-5 text-cyan-400 shrink-0 mt-0.5" />

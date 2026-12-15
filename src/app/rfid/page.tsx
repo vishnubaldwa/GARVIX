@@ -2,7 +2,7 @@ import { Metadata } from "next";
 import { Navbar } from "@/components/public/Navbar";
 import { Footer } from "@/components/public/Footer";
 import { ContactForm } from "@/components/public/ContactForm";
-import { getCompanySettings } from "@/lib/settings";
+import { getCompanySettings, getPublicWebsitePhone } from "@/lib/settings";
 import Link from "next/link";
 import {
   Radio,
@@ -243,7 +243,7 @@ export default async function RfidPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <ContactForm
             companyInfo={{
-              phone: company.phone,
+              phone: getPublicWebsitePhone(company),
               email: company.email,
               state: company.state,
             }}

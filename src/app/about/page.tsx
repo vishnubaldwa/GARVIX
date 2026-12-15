@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 import { Navbar } from "@/components/public/Navbar";
 import { Footer } from "@/components/public/Footer";
-import { getCompanySettings } from "@/lib/settings";
+import { getCompanySettings, getPublicWebsitePhone } from "@/lib/settings";
 import Link from "next/link";
 import {
   Radio,
@@ -29,6 +29,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AboutPage() {
   const company = await getCompanySettings();
+  const publicPhone = getPublicWebsitePhone(company);
 
   return (
     <div className="min-h-screen bg-[#07090e] bg-cyber-grid bg-cyber-grid-pattern text-slate-100 selection:bg-cyan-500 selection:text-black">
@@ -177,7 +178,11 @@ export default async function AboutPage() {
                 </h4>
                 <p className="text-xs text-slate-400 leading-relaxed">
                   Email: {company.email}<br />
-                  Phone: {company.phone}<br />
+                  {publicPhone && (
+                    <>
+                      Phone: {publicPhone}<br />
+                    </>
+                  )}
                   GSTIN: {company.gstin}
                 </p>
               </div>

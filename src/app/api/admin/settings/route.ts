@@ -66,6 +66,8 @@ export async function POST(request: Request) {
         entityId: "default",
         details: touchesGateway
           ? "Updated Razorpay payment gateway settings"
+          : "showPhoneOnWebsite" in body && Object.keys(body).length === 1
+          ? `Set public website phone visibility to ${body.showPhoneOnWebsite ? "VISIBLE" : "HIDDEN"}`
           : "Updated company profile / bank settings",
       },
     });

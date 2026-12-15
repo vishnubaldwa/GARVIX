@@ -35,6 +35,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
 
   bool _loading = true;
   bool _saving = false;
+  bool _showPhoneOnWebsite = false;
   Uint8List? _signatureBytes;
   bool _uploadingSignature = false;
 
@@ -95,6 +96,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
       _stateCodeCtrl.text = s.stateCode;
       _emailCtrl.text = s.email;
       _phoneCtrl.text = s.phone;
+      _showPhoneOnWebsite = s.showPhoneOnWebsite;
       _addressCtrl.text = s.address;
       _upiIdCtrl.text = s.upiId;
       _upiNameCtrl.text = s.upiName;
@@ -142,6 +144,7 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
           gstin: _gstinCtrl.text.trim().toUpperCase(),
           email: _emailCtrl.text.trim(),
           phone: _phoneCtrl.text.trim(),
+          showPhoneOnWebsite: _showPhoneOnWebsite,
           address: _addressCtrl.text.trim(),
           upiId: _upiIdCtrl.text.trim(),
           upiName: _upiNameCtrl.text.trim(),
@@ -242,6 +245,39 @@ class _CompanySettingsScreenState extends State<CompanySettingsScreen> {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: AppleColors.canvas,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppleColors.border),
+                        ),
+                        child: CheckboxListTile(
+                          value: _showPhoneOnWebsite,
+                          onChanged: (v) => setState(
+                            () => _showPhoneOnWebsite = v ?? false,
+                          ),
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 2,
+                          ),
+                          title: const Text(
+                            'Show Mobile Number on Public Website',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: const Text(
+                            'Controls garvix.in visibility. Invoices & Letterhead always keep it.',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: AppleColors.inkSecondary,
+                            ),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 10),
                       TextField(

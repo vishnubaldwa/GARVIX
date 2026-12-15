@@ -9,6 +9,7 @@ export interface CompanySettingsData {
   cin?: string | null;
   email: string;
   phone: string;
+  showPhoneOnWebsite: boolean;
   address: string;
   upiId: string;
   upiName: string;
@@ -39,6 +40,19 @@ export interface CompanySettingsUpdateInput
   razorpayWebhookSecret?: string | null;
 }
 
+/**
+ * Returns the company phone number ONLY if public website visibility is enabled.
+ * Always use this on public pages (garvix.in) so hidden numbers are never leaked
+ * into public HTML, RSC props, or SEO JSON-LD.
+ */
+export function getPublicWebsitePhone(
+  company: Pick<CompanySettingsData, "phone" | "showPhoneOnWebsite">
+): string | undefined {
+  if (!company.showPhoneOnWebsite) return undefined;
+  const trimmed = (company.phone || "").trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
 function detectRazorpayMode(
   keyId?: string | null,
   hasSecret?: boolean
@@ -59,6 +73,7 @@ function mapSettingsRow(settings: {
   cin: string | null;
   email: string;
   phone: string;
+  showPhoneOnWebsite: boolean;
   address: string;
   upiId: string;
   upiName: string;
@@ -104,6 +119,7 @@ function mapSettingsRow(settings: {
     cin: settings.cin || process.env.NEXT_PUBLIC_COMPANY_CIN || "U62011HR2026PTC152223",
     email: settings.email,
     phone: settings.phone,
+    showPhoneOnWebsite: Boolean(settings.showPhoneOnWebsite),
     address: settings.address,
     upiId: settings.upiId,
     upiName: settings.upiName,
@@ -142,6 +158,7 @@ function fallbackEnvSettings(): CompanySettingsData {
     cin: process.env.NEXT_PUBLIC_COMPANY_CIN || "U62011HR2026PTC152223",
     email: process.env.NEXT_PUBLIC_COMPANY_EMAIL || "info@garvix.in",
     phone: process.env.NEXT_PUBLIC_COMPANY_PHONE || "+91 98765 43210",
+    showPhoneOnWebsite: false,
     address:
       process.env.NEXT_PUBLIC_COMPANY_ADDRESS ||
       "Cyber Hub, Sector 24, Gurugram, Haryana - 122002",
@@ -172,6 +189,7 @@ export async function getCompanySettings(): Promise<CompanySettingsData> {
         gstin: process.env.NEXT_PUBLIC_COMPANY_GSTIN || "06AAACG1234F1Z5",
         email: process.env.NEXT_PUBLIC_COMPANY_EMAIL || "info@garvix.in",
         phone: process.env.NEXT_PUBLIC_COMPANY_PHONE || "+91 98765 43210",
+        showPhoneOnWebsite: false,
         address:
           process.env.NEXT_PUBLIC_COMPANY_ADDRESS ||
           "Cyber Hub, Sector 24, Gurugram, Haryana - 122002",
@@ -212,6 +230,7 @@ export async function updateCompanySettings(
   const {
     incorporationDate,
     gstRegistrationDate,
+    showPhoneOnWebsite,
     razorpayKeyId,
     razorpayKeySecret,
     razorpayWebhookSecret,
@@ -236,6 +255,9 @@ export async function updateCompanySettings(
     updatePayload.gstRegistrationDate = gstRegistrationDate
       ? new Date(gstRegistrationDate)
       : null;
+  }
+  if (showPhoneOnWebsite !== undefined) {
+    updatePayload.showPhoneOnWebsite = Boolean(showPhoneOnWebsite);
   }
   if (razorpayEnabled !== undefined) {
     updatePayload.razorpayEnabled = Boolean(razorpayEnabled);
@@ -267,6 +289,7 @@ export async function updateCompanySettings(
       cin: data.cin || "U62011HR2026PTC152223",
       email: data.email || "info@garvix.in",
       phone: data.phone || "+91 98765 43210",
+      showPhoneOnWebsite: Boolean(showPhoneOnWebsite),
       address:
         data.address || "Cyber Hub, Sector 24, Gurugram, Haryana - 122002",
       upiId: data.upiId || "garvix@upi",
