@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { computeGst } from "@/lib/gst";
+import { computeGst, normalizeHsnSac } from "@/lib/gst";
 import { getSession } from "@/lib/auth";
 import { hasPermission, isFullAdminRole } from "@/lib/permissions";
 
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       return {
         productId: it.productId || null,
         description: it.description,
-        hsnCode: it.hsnCode,
+        hsnCode: normalizeHsnSac(it.hsnCode, it.description),
         quantity: Number(it.quantity),
         unitPrice: Number(it.unitPrice),
         taxRate: 18,

@@ -5,6 +5,8 @@ import { buildUpiUri } from "@/lib/upi";
 import { getSession } from "@/lib/auth";
 import { hasPermission, isFullAdminRole } from "@/lib/permissions";
 import { getCompanySettings } from "@/lib/settings";
+import { normalizeHsnSac } from "@/lib/gst";
+import { resolveTaxInvoiceTerms } from "@/lib/terms-templates";
 
 export async function POST(request: Request) {
   try {
@@ -77,12 +79,12 @@ export async function POST(request: Request) {
         balanceDue: quote.totalAmount,
         paymentStatus: "UNPAID",
         upiQrString: upiUri,
-        terms: quote.terms,
+        terms: resolveTaxInvoiceTerms({ terms: quote.terms, isPaid: false }),
         items: {
           create: quote.items.map((item) => ({
             productId: item.productId,
             description: item.description,
-            hsnCode: item.hsnCode,
+            hsnCode: normalizeHsnSac(item.hsnCode, item.description),
             quantity: item.quantity,
             unitPrice: item.unitPrice,
             taxRate: item.taxRate,

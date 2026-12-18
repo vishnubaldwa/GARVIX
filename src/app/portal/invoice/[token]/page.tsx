@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/prisma";
-import { formatINR, numberToWords } from "@/lib/gst";
+import { formatINR, isServiceSacCode, normalizeHsnSac, numberToWords } from "@/lib/gst";
 import { notFound } from "next/navigation";
-import { QrCode, Landmark } from "lucide-react";
+import { QrCode, Landmark, CheckCircle2 } from "lucide-react";
 import { GarvixLogoMark } from "@/components/brand/GarvixLogo";
 import { buildUpiUri, generateUpiQrCodeDataUrl } from "@/lib/upi";
 import { getCompanySettings } from "@/lib/settings";
 import { getRazorpayCredentials } from "@/lib/razorpay";
+import { resolveTaxInvoiceTerms } from "@/lib/terms-templates";
 import { PrintButton } from "@/components/portal/PrintButton";
 import { UpiPayActions } from "@/components/portal/UpiPayActions";
 import { RazorpayPayButton } from "@/components/portal/RazorpayPayButton";
@@ -45,13 +46,50 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
   });
   const qrDataUrl = await generateUpiQrCodeDataUrl(liveUpiUri);
   const isProforma = invoice.invoiceType === "PROFORMA_INVOICE";
-  const showPayActions = invoice.paymentStatus !== "PAID" && payableAmount > 0;
+  const isPaid = invoice.paymentStatus === "PAID" || invoice.balanceDue <= 0.01;
+  const showPayActions = !isPaid && payableAmount > 0;
   const razorpay = await getRazorpayCredentials();
   const showRazorpay =
     showPayActions &&
     invoice.allowCardPayment &&
     razorpay.enabled &&
     razorpay.mode !== "UNCONFIGURED";
+
+  // Normalize 4-digit legacy SAC 9983 -> 998314 for GSTR-1 compliance
+  const displayItems = invoice.items.map((item) => ({
+    ...item,
+    displayHsn: normalizeHsnSac(item.hsnCode, item.description),
+  }));
+
+  // Accurate Inter-State vs Intra-State & Service vs Goods supply classification
+  const isInterState =
+    invoice.taxType === "INTER_STATE" ||
+    invoice.igstAmount > 0 ||
+    (Boolean(invoice.customer.stateCode) &&
+      Boolean(company.stateCode) &&
+      invoice.customer.stateCode.trim() !== company.stateCode.trim());
+  const isPureService =
+    displayItems.length > 0 &&
+    displayItems.every((item) => isServiceSacCode(item.displayHsn));
+  const placeOfSupply = `${invoice.customer.state} (${invoice.customer.stateCode})`;
+
+  // Deduplicate identical gateway payment receipts (defense-in-depth alongside DB unique key)
+  const seenPaymentKeys = new Set<string>();
+  const displayPayments = invoice.payments.filter((p) => {
+    const ref = (p.referenceNumber || "").trim();
+    if (!ref) return true;
+    const key = `${p.paymentMode}|${ref}|${Math.round(p.amount * 100)}`;
+    if (seenPaymentKeys.has(key)) return false;
+    seenPaymentKeys.add(key);
+    return true;
+  });
+
+  // Never show stale quotation wording ("50% advance upon quotation approval", "Quotation valid for 15 days")
+  // on a GST Tax Invoice.
+  const displayTerms = isProforma
+    ? invoice.terms ||
+      `1. Goods once sold will not be taken back.\n2. Warranty valid per manufacturer terms.\n3. Subject to Gurugram, ${company.state} Jurisdiction.`
+    : resolveTaxInvoiceTerms({ terms: invoice.terms, isPaid });
 
   return (
     <div className="min-h-screen bg-[#07090e] py-4 sm:py-10 px-3 sm:px-6 lg:px-8 text-slate-100 print:min-h-0 print:bg-white print:p-0 print:text-slate-900">
@@ -178,10 +216,18 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
 
             <div className="rounded-xl border border-slate-800/80 bg-[#070b14] p-4 sm:p-5 print:rounded-lg print:border-slate-300 print:bg-slate-50 print:p-3 space-y-1.5 print:space-y-0.5 text-xs print:text-[10px]">
               <span className="text-[10px] print:text-[9px] font-bold uppercase tracking-wider text-slate-500">
-                Transportation / E-Way Bill:
+                {invoice.ewayBillNo
+                  ? "Transportation / E-Way Bill:"
+                  : isPureService
+                  ? "Supply & Place of Supply Details:"
+                  : "Dispatch & Place of Supply:"}
               </span>
               {invoice.ewayBillNo ? (
                 <>
+                  <div className="flex justify-between font-mono">
+                    <span className="text-slate-400 print:text-slate-600">Place of Supply:</span>
+                    <span className="text-white print:text-slate-900 font-semibold">{placeOfSupply}</span>
+                  </div>
                   <div className="flex justify-between font-mono">
                     <span className="text-slate-400 print:text-slate-600">E-Way Bill No:</span>
                     <span className="text-cyan-400 print:text-blue-800 font-bold">{invoice.ewayBillNo}</span>
@@ -200,9 +246,30 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
                   </div>
                 </>
               ) : (
-                <p className="text-slate-400 print:text-slate-600 italic text-xs print:text-[10px] mt-2 print:mt-1 leading-snug">
-                  Standard dispatch / Local supply (E-Way bill not required under ₹50k or services).
-                </p>
+                <div className="mt-1.5 print:mt-1 space-y-1 print:space-y-0.5 leading-snug">
+                  <p className="text-white print:text-slate-900 font-semibold text-xs print:text-[10.5px]">
+                    {isInterState
+                      ? isPureService
+                        ? "Inter-State Service Supply"
+                        : "Inter-State Goods Supply"
+                      : isPureService
+                      ? "Intra-State Service Supply"
+                      : "Intra-State Goods Supply"}{" "}
+                    <span className="text-slate-500 print:text-slate-400 font-normal">|</span>{" "}
+                    <span className="text-cyan-400 print:text-blue-800">
+                      Place of Supply: {placeOfSupply}
+                    </span>
+                  </p>
+                  <p className="text-slate-400 print:text-slate-700 text-[11px] print:text-[9.5px]">
+                    Tax Type: <span className="font-mono font-semibold text-slate-200 print:text-slate-900">{isInterState ? "IGST" : "CGST + SGST"}</span>{" "}
+                    &bull; Reverse Charge (RCM): <span className="font-semibold text-slate-200 print:text-slate-900">No</span>
+                  </p>
+                  <p className="text-slate-400 print:text-slate-600 italic text-[11px] print:text-[9.5px]">
+                    {isPureService
+                      ? "E-Way Bill: Not applicable for services."
+                      : "E-Way Bill: Not required for consignments under ₹50,000."}
+                  </p>
+                </div>
               )}
             </div>
           </div>
@@ -217,7 +284,7 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
                 Total (₹)
               </span>
             </div>
-            {invoice.items.map((item, index) => (
+            {displayItems.map((item, index) => (
               <div
                 key={item.id}
                 className="rounded-xl border border-slate-800/90 bg-[#070b14] p-3.5 space-y-2"
@@ -245,7 +312,7 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-800/80 pt-2 text-[11px] font-mono text-slate-400">
-                  <span>HSN/SAC: {item.hsnCode}</span>
+                  <span>HSN/SAC: {item.displayHsn}</span>
                   <span>
                     {item.quantity} × {formatINR(item.unitPrice)}
                   </span>
@@ -270,7 +337,7 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800 print:divide-slate-200 font-mono">
-                {invoice.items.map((item, index) => (
+                {displayItems.map((item, index) => (
                   <tr key={item.id} className="hover:bg-slate-900/30 print-avoid-break">
                     <td className="py-3 px-3 print:py-1.5 print:px-2 text-slate-500 print:text-slate-600">
                       {index + 1}
@@ -286,7 +353,7 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
                       )}
                     </td>
                     <td className="py-3 px-3 print:py-1.5 print:px-2 text-slate-400 print:text-slate-700">
-                      {item.hsnCode}
+                      {item.displayHsn}
                     </td>
                     <td className="py-3 px-3 print:py-1.5 print:px-2 text-right text-slate-300 print:text-slate-800">
                       {item.quantity}
@@ -314,59 +381,98 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
               className="md:col-span-6 print:col-span-7 rounded-xl border border-cyan-500/30 bg-[#070b14] p-4 sm:p-5 print:rounded-lg print:border-slate-300 print:bg-slate-50 print:p-3 flex flex-col justify-between order-2 md:order-1 print:order-1"
             >
               <div>
-                <div className="flex items-center justify-between gap-2 mb-3 print:mb-2">
-                  <div className="flex items-center gap-2 text-cyan-400 print:text-blue-800 text-xs print:text-[10px] font-bold uppercase">
-                    <QrCode className="h-4 w-4 print:h-3.5 print:w-3.5 shrink-0" />
-                    <span>Instant UPI Payment QR</span>
+                {isPaid ? (
+                  <div className="space-y-2.5 print:space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-emerald-400 print:text-emerald-800 text-xs print:text-[10.5px] font-bold uppercase">
+                        <CheckCircle2 className="h-4 w-4 print:h-3.5 print:w-3.5 shrink-0" />
+                        <span>Payment Received in Full</span>
+                      </div>
+                      <span className="rounded-full border border-emerald-500/40 bg-emerald-950/70 print:border-emerald-600 print:bg-emerald-50 px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase text-emerald-400 print:text-emerald-800">
+                        PAID
+                      </span>
+                    </div>
+                    <p className="text-xs print:text-[10px] text-slate-300 print:text-slate-700 leading-relaxed">
+                      Full settlement of{" "}
+                      <span className="font-mono font-bold text-emerald-400 print:text-emerald-800">
+                        {formatINR(invoice.amountPaid || invoice.totalAmount)}
+                      </span>{" "}
+                      has been received against this invoice. Balance due is{" "}
+                      <span className="font-mono font-bold text-white print:text-slate-900">₹0.00</span>.
+                    </p>
+                    {displayPayments.length > 0 && (
+                      <div className="rounded-lg border border-emerald-500/20 bg-emerald-950/20 print:border-emerald-200 print:bg-emerald-50/70 p-2.5 print:p-2 space-y-1 text-[11px] print:text-[9.5px] font-mono">
+                        {displayPayments.map((p) => (
+                          <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 text-slate-200 print:text-slate-800">
+                            <span>
+                              {p.paymentMode.replace(/_/g, " ")}
+                              {p.referenceNumber ? ` • ${p.referenceNumber}` : ""}
+                            </span>
+                            <span className="text-emerald-400 print:text-emerald-800 font-bold">
+                              {new Date(p.paymentDate).toLocaleDateString("en-IN")}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <span className="rounded-full border border-emerald-500/30 bg-emerald-950/70 px-2 py-0.5 text-[9.5px] font-bold uppercase text-emerald-400 no-print">
-                    0% Fee
-                  </span>
-                </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between gap-2 mb-3 print:mb-2">
+                      <div className="flex items-center gap-2 text-cyan-400 print:text-blue-800 text-xs print:text-[10px] font-bold uppercase">
+                        <QrCode className="h-4 w-4 print:h-3.5 print:w-3.5 shrink-0" />
+                        <span>Instant UPI Payment QR</span>
+                      </div>
+                      <span className="rounded-full border border-emerald-500/30 bg-emerald-950/70 px-2 py-0.5 text-[9.5px] font-bold uppercase text-emerald-400 no-print">
+                        0% Fee
+                      </span>
+                    </div>
 
-                <div className="flex flex-col sm:flex-row print:flex-row items-center print:items-start gap-4 print:gap-3">
-                  {qrDataUrl && (
-                    <div className="bg-white p-2 print:p-1.5 rounded-xl print:rounded-lg shadow-lg print:shadow-none print:border print:border-slate-200 shrink-0">
-                      <img
-                        src={qrDataUrl}
-                        alt="UPI Payment QR Code"
-                        className="w-28 h-28 print:w-24 print:h-24 object-contain"
+                    <div className="flex flex-col sm:flex-row print:flex-row items-center print:items-start gap-4 print:gap-3">
+                      {qrDataUrl && (
+                        <div className="bg-white p-2 print:p-1.5 rounded-xl print:rounded-lg shadow-lg print:shadow-none print:border print:border-slate-200 shrink-0">
+                          <img
+                            src={qrDataUrl}
+                            alt="UPI Payment QR Code"
+                            className="w-28 h-28 print:w-24 print:h-24 object-contain"
+                          />
+                        </div>
+                      )}
+                      <div className="text-xs print:text-[10px] space-y-1.5 print:space-y-0.5 text-slate-300 print:text-slate-800 min-w-0 flex-1 w-full">
+                        <div className="font-mono text-[11px] print:text-[10px]">
+                          <span className="text-slate-400 print:text-slate-600 block text-[10px] uppercase">
+                            UPI VPA
+                          </span>
+                          <span className="text-cyan-400 print:text-blue-800 font-bold break-all">
+                            {liveUpiId}
+                          </span>
+                        </div>
+                        <p className="text-slate-400 print:text-slate-600 font-mono text-[11px] print:text-[10px] leading-snug">
+                          Payee:{" "}
+                          <span className="text-white print:text-slate-900 font-semibold">
+                            {livePayeeName}
+                          </span>
+                        </p>
+                        <p className="text-slate-400 print:text-slate-600 font-mono text-[11px] print:text-[10px]">
+                          Amount:{" "}
+                          <span className="text-emerald-400 print:text-emerald-700 font-bold">
+                            {formatINR(payableAmount)}
+                          </span>
+                        </p>
+                        <p className="text-[10px] print:text-[9px] text-slate-400 print:text-slate-600 leading-snug">
+                          Scan via PhonePe, Google Pay, Paytm, or BHIM.
+                        </p>
+                      </div>
+                    </div>
+
+                    {showPayActions && (
+                      <UpiPayActions
+                        upiUri={liveUpiUri}
+                        upiId={liveUpiId}
+                        formattedAmount={formatINR(payableAmount)}
                       />
-                    </div>
-                  )}
-                  <div className="text-xs print:text-[10px] space-y-1.5 print:space-y-0.5 text-slate-300 print:text-slate-800 min-w-0 flex-1 w-full">
-                    <div className="font-mono text-[11px] print:text-[10px]">
-                      <span className="text-slate-400 print:text-slate-600 block text-[10px] uppercase">
-                        UPI VPA
-                      </span>
-                      <span className="text-cyan-400 print:text-blue-800 font-bold break-all">
-                        {liveUpiId}
-                      </span>
-                    </div>
-                    <p className="text-slate-400 print:text-slate-600 font-mono text-[11px] print:text-[10px] leading-snug">
-                      Payee:{" "}
-                      <span className="text-white print:text-slate-900 font-semibold">
-                        {livePayeeName}
-                      </span>
-                    </p>
-                    <p className="text-slate-400 print:text-slate-600 font-mono text-[11px] print:text-[10px]">
-                      Amount:{" "}
-                      <span className="text-emerald-400 print:text-emerald-700 font-bold">
-                        {formatINR(payableAmount)}
-                      </span>
-                    </p>
-                    <p className="text-[10px] print:text-[9px] text-slate-400 print:text-slate-600 leading-snug">
-                      Scan via PhonePe, Google Pay, Paytm, or BHIM.
-                    </p>
-                  </div>
-                </div>
-
-                {showPayActions && (
-                  <UpiPayActions
-                    upiUri={liveUpiUri}
-                    upiId={liveUpiId}
-                    formattedAmount={formatINR(payableAmount)}
-                  />
+                    )}
+                  </>
                 )}
               </div>
 
@@ -442,12 +548,12 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
                   Amount in words: {numberToWords(invoice.totalAmount)}
                 </p>
 
-                {invoice.payments.length > 0 && (
+                {displayPayments.length > 0 && (
                   <div className="mt-3 pt-2.5 border-t border-slate-800 print:border-slate-300 space-y-1">
                     <p className="text-[10px] font-sans font-bold uppercase tracking-wider text-emerald-400 print:text-emerald-800">
                       Recorded Payment Receipts
                     </p>
-                    {invoice.payments.map((p) => (
+                    {displayPayments.map((p) => (
                       <div
                         key={p.id}
                         className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] print:text-[9.5px] text-slate-300 print:text-slate-700"
@@ -482,7 +588,7 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
                 Terms &amp; Conditions:
               </p>
               <p className="text-[11px] print:text-[9.5px] text-slate-500 print:text-slate-700 whitespace-pre-line mt-1 print:mt-0.5 leading-snug">
-                {invoice.terms || `1. Goods once sold will not be taken back.\n2. Warranty valid per manufacturer terms.\n3. Subject to ${company.state} Jurisdiction.`}
+                {displayTerms}
               </p>
             </div>
             <div className="w-full sm:w-auto text-right shrink-0">

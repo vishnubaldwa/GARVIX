@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { computeGst } from "@/lib/gst";
+import { computeGst, normalizeHsnSac } from "@/lib/gst";
 import { buildUpiUri } from "@/lib/upi";
 import { getSession } from "@/lib/auth";
 import { hasPermission, isFullAdminRole } from "@/lib/permissions";
 import { getCompanySettings } from "@/lib/settings";
+import { resolveTaxInvoiceTerms } from "@/lib/terms-templates";
 
 export async function POST(request: Request) {
   try {
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
       return {
         productId: it.productId || null,
         description: it.description,
-        hsnCode: it.hsnCode || "8471",
+        hsnCode: normalizeHsnSac(it.hsnCode, it.description),
         quantity: Number(it.quantity),
         unitPrice: Number(it.unitPrice),
         taxRate: 18,
@@ -117,7 +118,9 @@ export async function POST(request: Request) {
         transporterName: transporterName?.trim() || null,
         vehicleNo: vehicleNo?.trim() || null,
         lrNo: lrNo?.trim() || null,
-        terms: terms?.trim() || null,
+        terms: isProforma
+          ? terms?.trim() || null
+          : resolveTaxInvoiceTerms({ terms, isPaid: false }),
         items: {
           create: itemsData,
         },

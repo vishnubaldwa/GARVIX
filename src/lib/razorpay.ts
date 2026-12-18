@@ -1,6 +1,11 @@
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { hasQuotationOnlyWording, PAID_TAX_INVOICE_TERMS } from "@/lib/terms-templates";
+
+// In-process per-payment serialization lock to prevent checkout verify + webhook
+// simultaneous ReadCommitted races before PostgreSQL commits the first row.
+const inFlightRazorpayPayments = new Map<string, Promise<unknown>>();
 
 export interface RazorpayCredentials {
   enabled: boolean;
@@ -215,88 +220,171 @@ export async function recordRazorpayPaymentIdempotent(params: {
   cardSummary?: string | null;
   source: "PORTAL_CHECKOUT" | "WEBHOOK";
 }) {
-  const result = await prisma.$transaction(async (tx) => {
-    // Idempotency guard: never double-record the same Razorpay payment ID
-    const existingPayment = await tx.payment.findFirst({
-      where: { referenceNumber: params.razorpayPaymentId },
-    });
+  const cleanPaymentId = params.razorpayPaymentId.trim();
+  const externalPaymentId = `razorpay:${cleanPaymentId}`;
 
-    const invoice = await tx.invoice.findUnique({
-      where: { id: params.invoiceId },
-      include: { customer: true },
-    });
-
-    if (!invoice) {
-      throw new Error("Invoice not found for Razorpay payment.");
+  // Chain concurrent requests for the same Razorpay payment ID sequentially
+  const previous = inFlightRazorpayPayments.get(cleanPaymentId);
+  const runPromise = (async () => {
+    if (previous) {
+      try {
+        await previous;
+      } catch {
+        // Ignore prior failure and evaluate fresh DB state below
+      }
     }
 
-    if (existingPayment) {
-      return {
-        alreadyRecorded: true,
-        payment: existingPayment,
-        invoice,
-      };
+    const executeRecord = async () =>
+      prisma.$transaction(async (tx) => {
+        // Idempotency guard: never double-record the same Razorpay payment ID
+        const existingPayment = await tx.payment.findFirst({
+          where: {
+            OR: [
+              { externalPaymentId },
+              { referenceNumber: cleanPaymentId },
+            ],
+          },
+        });
+
+        const invoice = await tx.invoice.findUnique({
+          where: { id: params.invoiceId },
+          include: { customer: true },
+        });
+
+        if (!invoice) {
+          throw new Error("Invoice not found for Razorpay payment.");
+        }
+
+        if (existingPayment) {
+          // Backfill externalPaymentId if legacy row lacked it
+          if (!existingPayment.externalPaymentId) {
+            await tx.payment
+              .update({
+                where: { id: existingPayment.id },
+                data: { externalPaymentId },
+              })
+              .catch(() => {});
+          }
+          return {
+            alreadyRecorded: true,
+            payment: existingPayment,
+            invoice,
+          };
+        }
+
+        const paymentMode = formatRazorpayPaymentMode(params.method);
+        const amount = Math.round(params.amountInr * 100) / 100;
+
+        const noteParts = [
+          `Online Razorpay payment (${params.method || "online"})`,
+          params.cardSummary ? params.cardSummary : null,
+          params.razorpayOrderId ? `Order: ${params.razorpayOrderId}` : null,
+          `Source: ${params.source}`,
+        ].filter(Boolean);
+
+        const payment = await tx.payment.create({
+          data: {
+            invoiceId: invoice.id,
+            amount,
+            paymentMode,
+            referenceNumber: cleanPaymentId,
+            externalPaymentId,
+            notes: noteParts.join(" • "),
+          },
+        });
+
+        // Recompute total paid from actual DB Payment rows (immune to lost-update races)
+        const paidAgg = await tx.payment.aggregate({
+          where: { invoiceId: invoice.id },
+          _sum: { amount: true },
+        });
+        const newAmountPaid =
+          Math.round(Number(paidAgg._sum.amount || 0) * 100) / 100;
+        const newBalanceDue = Math.max(
+          0,
+          Math.round((invoice.totalAmount - newAmountPaid) * 100) / 100
+        );
+        const newStatus = newBalanceDue <= 0.01 ? "PAID" : "PARTIAL";
+        const finalBalanceDue = newStatus === "PAID" ? 0 : newBalanceDue;
+
+        const shouldRefreshPaidTerms =
+          newStatus === "PAID" &&
+          invoice.invoiceType === "TAX_INVOICE" &&
+          hasQuotationOnlyWording(invoice.terms);
+
+        const updatedInvoice = await tx.invoice.update({
+          where: { id: invoice.id },
+          data: {
+            amountPaid: newAmountPaid,
+            balanceDue: finalBalanceDue,
+            paymentStatus: newStatus,
+            ...(shouldRefreshPaidTerms ? { terms: PAID_TAX_INVOICE_TERMS } : {}),
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            username: "razorpay-gateway",
+            action: "UPDATE",
+            entityType: "PAYMENT",
+            entityId: payment.id,
+            details: `Auto-recorded ${paymentMode} payment of INR ${amount} (${cleanPaymentId}) for ${invoice.invoiceNumber} via ${params.source}. Status: ${newStatus}`,
+          },
+        });
+
+        return {
+          alreadyRecorded: false,
+          payment,
+          invoice: updatedInvoice,
+        };
+      });
+
+    let result;
+    try {
+      result = await executeRecord();
+    } catch (err: unknown) {
+      // Handle DB-level unique violation (P2002) if two cluster workers raced
+      const code = (err as { code?: string })?.code;
+      if (code === "P2002") {
+        const existingPayment = await prisma.payment.findFirst({
+          where: {
+            OR: [{ externalPaymentId }, { referenceNumber: cleanPaymentId }],
+          },
+        });
+        const invoice = await prisma.invoice.findUnique({
+          where: { id: params.invoiceId },
+          include: { customer: true },
+        });
+        if (existingPayment && invoice) {
+          result = {
+            alreadyRecorded: true,
+            payment: existingPayment,
+            invoice,
+          };
+        } else {
+          throw err;
+        }
+      } else {
+        throw err;
+      }
     }
 
-    const paymentMode = formatRazorpayPaymentMode(params.method);
-    const amount = Math.round(params.amountInr * 100) / 100;
-    const newAmountPaid = Math.round((invoice.amountPaid + amount) * 100) / 100;
-    const newBalanceDue = Math.max(
-      0,
-      Math.round((invoice.totalAmount - newAmountPaid) * 100) / 100
-    );
-    const newStatus = newBalanceDue <= 0.01 ? "PAID" : "PARTIAL";
-    const finalBalanceDue = newStatus === "PAID" ? 0 : newBalanceDue;
+    try {
+      revalidatePath(`/portal/invoice/${result.invoice.token}`);
+      revalidatePath("/admin", "layout");
+    } catch {
+      // Ignore revalidate errors outside request context
+    }
 
-    const noteParts = [
-      `Online Razorpay payment (${params.method || "online"})`,
-      params.cardSummary ? params.cardSummary : null,
-      params.razorpayOrderId ? `Order: ${params.razorpayOrderId}` : null,
-      `Source: ${params.source}`,
-    ].filter(Boolean);
+    return result;
+  })();
 
-    const payment = await tx.payment.create({
-      data: {
-        invoiceId: invoice.id,
-        amount,
-        paymentMode,
-        referenceNumber: params.razorpayPaymentId,
-        notes: noteParts.join(" • "),
-      },
-    });
-
-    const updatedInvoice = await tx.invoice.update({
-      where: { id: invoice.id },
-      data: {
-        amountPaid: newAmountPaid,
-        balanceDue: finalBalanceDue,
-        paymentStatus: newStatus,
-      },
-    });
-
-    await tx.auditLog.create({
-      data: {
-        username: "razorpay-gateway",
-        action: "UPDATE",
-        entityType: "PAYMENT",
-        entityId: payment.id,
-        details: `Auto-recorded ${paymentMode} payment of INR ${amount} (${params.razorpayPaymentId}) for ${invoice.invoiceNumber} via ${params.source}. Status: ${newStatus}`,
-      },
-    });
-
-    return {
-      alreadyRecorded: false,
-      payment,
-      invoice: updatedInvoice,
-    };
-  });
-
+  inFlightRazorpayPayments.set(cleanPaymentId, runPromise);
   try {
-    revalidatePath(`/portal/invoice/${result.invoice.token}`);
-    revalidatePath("/admin", "layout");
-  } catch {
-    // Ignore revalidate errors outside request context
+    return await runPromise;
+  } finally {
+    if (inFlightRazorpayPayments.get(cleanPaymentId) === runPromise) {
+      inFlightRazorpayPayments.delete(cleanPaymentId);
+    }
   }
-
-  return result;
 }

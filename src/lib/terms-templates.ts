@@ -9,6 +9,42 @@ export interface DefaultTermsSeed {
   content: string;
 }
 
+export const PAID_TAX_INVOICE_TERMS = `1. Payment Status: Payment received in full against this Tax Invoice. Balance due is NIL.
+2. Taxes & Reverse Charge: GST @ 18% has been charged as applicable. Tax payable under Reverse Charge Mechanism (RCM): No.
+3. Delivery & Scope: Software development / modification services have been delivered as per the agreed scope.
+4. Support Window: 15 days complimentary bug-fixing support strictly limited to the delivered scope. Additional enhancements or third-party cloud/infrastructure charges are billed separately.
+5. Jurisdiction: All disputes are subject to the exclusive jurisdiction of the courts of Gurugram, Haryana, India.`;
+
+export const STANDARD_TAX_INVOICE_TERMS = `1. Payment Terms: 100% payable within 7 days of Tax Invoice issue via UPI, NEFT/IMPS/RTGS, or online payment link.
+2. Taxes & Reverse Charge: GST @ 18% charged as applicable. Tax payable under Reverse Charge Mechanism (RCM): No.
+3. Delivery & Scope: Services / goods supplied as per approved scope / Purchase Order.
+4. Jurisdiction: All disputes are subject to the exclusive jurisdiction of the courts of Gurugram, Haryana, India.`;
+
+/**
+ * Detects quotation-specific wording (e.g. "50% advance upon quotation approval"
+ * or "Quotation valid for 15 days") that should never remain on a Tax Invoice.
+ */
+export function hasQuotationOnlyWording(terms?: string | null): boolean {
+  const t = String(terms || "").trim();
+  if (!t) return false;
+  return (
+    /upon quotation approval/i.test(t) ||
+    /quotation valid for/i.test(t) ||
+    /listed in this quotation/i.test(t)
+  );
+}
+
+export function resolveTaxInvoiceTerms(params: {
+  terms?: string | null;
+  isPaid: boolean;
+}): string {
+  const raw = String(params.terms || "").trim();
+  if (!raw || hasQuotationOnlyWording(raw)) {
+    return params.isPaid ? PAID_TAX_INVOICE_TERMS : STANDARD_TAX_INVOICE_TERMS;
+  }
+  return raw;
+}
+
 export const DEFAULT_TERMS_TEMPLATES: DefaultTermsSeed[] = [
   // --- A. NEW DEVELOPMENT (4) ---
   {
@@ -172,6 +208,20 @@ export const DEFAULT_TERMS_TEMPLATES: DefaultTermsSeed[] = [
 7. Data Backup & Liability: Client is advised to maintain backups of existing systems/data prior to any on-site intervention. GARVIX shall not be liable for pre-existing hardware/third-party software failures or indirect losses.
 8. Jurisdiction: All disputes are subject to the exclusive jurisdiction of the courts of Gurugram, Haryana, India.`,
   },
+  {
+    slug: "gst-tax-invoice-paid",
+    title: "GST Tax Invoice (Paid / Full Settlement)",
+    category: "HARDWARE_GENERAL",
+    displayOrder: 13,
+    content: PAID_TAX_INVOICE_TERMS,
+  },
+  {
+    slug: "gst-tax-invoice-standard",
+    title: "GST Tax Invoice (Standard Services)",
+    category: "HARDWARE_GENERAL",
+    displayOrder: 14,
+    content: STANDARD_TAX_INVOICE_TERMS,
+  },
 ];
 
 let seedPromise: Promise<void> | null = null;
@@ -200,22 +250,27 @@ export async function ensureDefaultTermsTemplates(): Promise<void> {
         }
 
         // Ensure newly introduced built-in templates exist on existing databases
-        const visitTpl = DEFAULT_TERMS_TEMPLATES.find(
-          (t) => t.slug === "on-site-visit-consultation"
-        );
-        if (visitTpl) {
-          await prisma.termsTemplate.upsert({
-            where: { slug: visitTpl.slug },
-            update: {},
-            create: {
-              slug: visitTpl.slug,
-              title: visitTpl.title,
-              category: visitTpl.category,
-              content: visitTpl.content,
-              isDefault: false,
-              displayOrder: visitTpl.displayOrder,
-            },
-          });
+        const newerSlugs = [
+          "on-site-visit-consultation",
+          "gst-tax-invoice-paid",
+          "gst-tax-invoice-standard",
+        ];
+        for (const slug of newerSlugs) {
+          const tpl = DEFAULT_TERMS_TEMPLATES.find((t) => t.slug === slug);
+          if (tpl) {
+            await prisma.termsTemplate.upsert({
+              where: { slug: tpl.slug },
+              update: {},
+              create: {
+                slug: tpl.slug,
+                title: tpl.title,
+                category: tpl.category,
+                content: tpl.content,
+                isDefault: false,
+                displayOrder: tpl.displayOrder,
+              },
+            });
+          }
         }
       } catch (err) {
         seedPromise = null;

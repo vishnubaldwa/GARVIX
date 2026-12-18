@@ -5,6 +5,8 @@ import { buildUpiUri } from "@/lib/upi";
 import { getSession } from "@/lib/auth";
 import { hasPermission, isFullAdminRole } from "@/lib/permissions";
 import { getCompanySettings } from "@/lib/settings";
+import { normalizeHsnSac } from "@/lib/gst";
+import { resolveTaxInvoiceTerms } from "@/lib/terms-templates";
 
 function getIndianFyShort(date: Date): string {
   // IST-adjusted calendar month/year so FY rolls cleanly on April 1 IST
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
 
     const existing = await prisma.invoice.findUnique({
       where: { id: invoiceId },
-      include: { customer: true },
+      include: { customer: true, items: true },
     });
 
     if (!existing) {
@@ -114,6 +116,13 @@ export async function POST(request: Request) {
       ? `${existing.notes}\n${conversionNote}`
       : conversionNote;
 
+    const isAlreadyPaid =
+      existing.paymentStatus === "PAID" || existing.balanceDue <= 0.01;
+    const cleanTerms = resolveTaxInvoiceTerms({
+      terms: existing.terms,
+      isPaid: isAlreadyPaid,
+    });
+
     const updated = await prisma.invoice.update({
       where: { id: existing.id },
       data: {
@@ -122,9 +131,21 @@ export async function POST(request: Request) {
         invoiceDate: issueDate,
         upiQrString: upiUri,
         notes: updatedNotes,
+        terms: cleanTerms,
       },
       include: { customer: true },
     });
+
+    // Upgrade any legacy 4-digit SAC 9983 line items to 6-digit 998314 for GSTR-1 compliance
+    for (const item of existing.items) {
+      const normalized = normalizeHsnSac(item.hsnCode, item.description);
+      if (normalized !== item.hsnCode) {
+        await prisma.invoiceItem.update({
+          where: { id: item.id },
+          data: { hsnCode: normalized },
+        });
+      }
+    }
 
     await prisma.auditLog.create({
       data: {

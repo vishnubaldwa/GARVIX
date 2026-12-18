@@ -229,15 +229,16 @@ model InvoiceItem {
 }
 
 model Payment {
-  id              String   @id @default(cuid())
-  invoiceId       String
-  invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  paymentDate     DateTime @default(now())
-  amount          Float
-  paymentMode     String   @default("UPI") // UPI, NEFT_RTGS, CASH, CHEQUE
-  referenceNumber String?
-  notes           String?
-  createdAt       DateTime @default(now())
+  id                String   @id @default(cuid())
+  invoiceId         String
+  invoice           Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  paymentDate       DateTime @default(now())
+  amount            Float
+  paymentMode       String   @default("UPI") // UPI, NEFT_RTGS, CASH, CHEQUE
+  referenceNumber   String?
+  externalPaymentId String?  @unique
+  notes             String?
+  createdAt         DateTime @default(now())
 }
 
 model Purchase {

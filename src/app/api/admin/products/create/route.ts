@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { normalizeHsnSac } from "@/lib/gst";
 
 export async function POST(request: Request) {
   try {
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
         name: name.trim(),
         sku: sku.trim().toUpperCase(),
         category,
-        hsnCode: hsnCode.trim(),
+        hsnCode: normalizeHsnSac(hsnCode, name),
         description: description?.trim() || null,
         purchasePrice: Number(purchasePrice) || 0,
         sellingPrice: Number(sellingPrice) || 0,

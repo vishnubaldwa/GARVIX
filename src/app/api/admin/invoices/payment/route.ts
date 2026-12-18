@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { hasQuotationOnlyWording, PAID_TAX_INVOICE_TERMS } from "@/lib/terms-templates";
 
 export async function POST(request: Request) {
   try {
@@ -30,9 +31,10 @@ export async function POST(request: Request) {
     }
 
     const paymentAmount = Number(amount);
-    const newAmountPaid = invoice.amountPaid + paymentAmount;
-    const newBalanceDue = Math.max(0, invoice.totalAmount - newAmountPaid);
-    const newStatus = newBalanceDue <= 0 ? "PAID" : "PARTIAL";
+    const cleanRef =
+      typeof referenceNumber === "string" && referenceNumber.trim()
+        ? referenceNumber.trim()
+        : null;
 
     // Create payment entry
     const payment = await prisma.payment.create({
@@ -40,10 +42,29 @@ export async function POST(request: Request) {
         invoiceId,
         amount: paymentAmount,
         paymentMode,
-        referenceNumber,
+        referenceNumber: cleanRef,
         notes,
       },
     });
+
+    // Recompute totals from actual Payment sum so invoice totals stay exact
+    const paidAgg = await prisma.payment.aggregate({
+      where: { invoiceId },
+      _sum: { amount: true },
+    });
+    const newAmountPaid =
+      Math.round(Number(paidAgg._sum.amount || 0) * 100) / 100;
+    const rawBalance = Math.max(
+      0,
+      Math.round((invoice.totalAmount - newAmountPaid) * 100) / 100
+    );
+    const newStatus = rawBalance <= 0.01 ? "PAID" : "PARTIAL";
+    const newBalanceDue = newStatus === "PAID" ? 0 : rawBalance;
+
+    const shouldRefreshPaidTerms =
+      newStatus === "PAID" &&
+      invoice.invoiceType === "TAX_INVOICE" &&
+      hasQuotationOnlyWording(invoice.terms);
 
     // Update invoice
     await prisma.invoice.update({
@@ -52,6 +73,7 @@ export async function POST(request: Request) {
         amountPaid: newAmountPaid,
         balanceDue: newBalanceDue,
         paymentStatus: newStatus,
+        ...(shouldRefreshPaidTerms ? { terms: PAID_TAX_INVOICE_TERMS } : {}),
       },
     });
 
