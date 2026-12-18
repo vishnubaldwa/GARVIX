@@ -805,7 +805,7 @@ export function ClientsHubView({
                                     />
                                   )}
 
-                                  <RecordPaymentModal invoice={inv} />
+                                  {canManageInvoices && <RecordPaymentModal invoice={inv} />}
 
                                   <WhatsAppShareButton
                                     phone={client.phone}
@@ -823,6 +823,8 @@ export function ClientsHubView({
                                         ? inv.balanceDue
                                         : inv.totalAmount
                                     }
+                                    paymentStatus={inv.paymentStatus}
+                                    balanceDue={inv.balanceDue}
                                     portalUrl={`https://garvix.in/portal/invoice/${inv.token}`}
                                     customLabel={
                                       activeTab === "PENDING"
@@ -859,6 +861,18 @@ export function ClientsHubView({
                                         entity="invoice"
                                         id={inv.id}
                                         label={`invoice ${inv.invoiceNumber}`}
+                                        requireTypedConfirmation={
+                                          !isProforma ? inv.invoiceNumber : undefined
+                                        }
+                                        warningText={
+                                          !isProforma
+                                            ? `You are about to permanently delete official GST Tax Invoice ${inv.invoiceNumber} (${
+                                                isPaid ? "PAID" : inv.paymentStatus
+                                              } • ${formatINR(
+                                                inv.totalAmount
+                                              )}). Deleting a GST Tax Invoice removes payment receipts and breaks sequential GST invoice numbering for GSTR-1.`
+                                            : undefined
+                                        }
                                       />
                                     </div>
                                   )}

@@ -12,6 +12,8 @@ export function WhatsAppShareButton({
   portalUrl,
   customLabel,
   companyName,
+  paymentStatus,
+  balanceDue,
   iconOnly = false,
 }: {
   phone?: string | null;
@@ -22,6 +24,8 @@ export function WhatsAppShareButton({
   portalUrl: string;
   customLabel?: string;
   companyName?: string;
+  paymentStatus?: string;
+  balanceDue?: number;
   iconOnly?: boolean;
 }) {
   const handleShare = () => {
@@ -34,15 +38,27 @@ export function WhatsAppShareButton({
       }
     }
 
+    const isPaid = paymentStatus === "PAID" || (typeof balanceDue === "number" && balanceDue <= 0.01 && paymentStatus === "PAID");
+    const isPartial = paymentStatus === "PARTIAL" && typeof balanceDue === "number" && balanceDue > 0.01;
+
     let message = "";
     if (documentType === "AMC Renewal") {
       message = `Dear ${clientName},\n\nThis is a friendly reminder that your Annual Maintenance Contract (AMC) *#${documentNumber}* with *${orgName}* is due for renewal.\n\n💰 *Annual Value:* ${formatINR(amount)}\n\nTo ensure uninterrupted hardware maintenance and priority technical support, please renew your contract.\n\n🔗 *Details:* ${portalUrl}\n\nThank you!`;
     } else if (documentType === "Payment Reminder") {
-      message = `Dear ${clientName},\n\nThis is a gentle payment reminder regarding Invoice *#${documentNumber}* with an outstanding balance of *${formatINR(amount)}* due to *${orgName}*.\n\nKindly arrange the clearance at your earliest convenience.\n\n🔗 *View & Pay Online:* ${portalUrl}\n\nThank you!`;
+      const dueAmt = typeof balanceDue === "number" && balanceDue > 0 ? balanceDue : amount;
+      message = `Dear ${clientName},\n\nThis is a gentle payment reminder regarding Invoice *#${documentNumber}* with an outstanding balance of *${formatINR(dueAmt)}* due to *${orgName}*.\n\nKindly arrange the clearance at your earliest convenience.\n\n🔗 *View & Pay Online:* ${portalUrl}\n\nThank you!`;
+    } else if (isPaid) {
+      message = `Dear ${clientName},\n\nThank you for your payment! Please find your settled ${documentType} & Payment Receipt *#${documentNumber}* for *${formatINR(amount)}* from *${orgName}*.\n\n✅ *Status:* PAID IN FULL (Balance Due: ₹0.00)\n🔗 *Download Paid Receipt / PDF:* ${portalUrl}\n\nThank you for your business!`;
     } else if (documentType === "Proforma Invoice") {
-      message = `Dear ${clientName},\n\nPlease find your Proforma Invoice *#${documentNumber}* for *${formatINR(amount)}* from *${orgName}*.\n\n🔗 *View & Pay Advance:* ${portalUrl}\n\nThank you for choosing ${orgName}!`;
+      const dueLine = isPartial
+        ? `\n💵 *Balance Payable:* ${formatINR(balanceDue!)}`
+        : "";
+      message = `Dear ${clientName},\n\nPlease find your Proforma Invoice *#${documentNumber}* for *${formatINR(amount)}* from *${orgName}*.${dueLine}\n\n🔗 *View & Pay Online:* ${portalUrl}\n\nThank you for choosing ${orgName}!`;
     } else {
-      message = `Dear ${clientName},\n\nPlease find your ${documentType} *#${documentNumber}* for *${formatINR(amount)}* from *${orgName}*.\n\n🔗 *View & Download Document:* ${portalUrl}\n\nThank you for choosing ${orgName}!`;
+      const dueLine = isPartial
+        ? `\n💵 *Balance Due:* ${formatINR(balanceDue!)}`
+        : "";
+      message = `Dear ${clientName},\n\nPlease find your ${documentType} *#${documentNumber}* for *${formatINR(amount)}* from *${orgName}*.${dueLine}\n\n🔗 *View & Download Document:* ${portalUrl}\n\nThank you for choosing ${orgName}!`;
     }
 
     const encodedMessage = encodeURIComponent(message);

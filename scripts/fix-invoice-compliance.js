@@ -125,25 +125,38 @@ async function main() {
     `[SAC 9983 -> 998314] Updated ${invItemsRes.count} InvoiceItem(s), ${quoteItemsRes.count} QuotationItem(s), ${prodRes.count} Product(s).`
   );
 
-  // 3. Replace stale quotation-only wording on finalized GST Tax Invoices
+  // 3. Backfill originalProformaNumber & replace stale quotation-only wording on finalized GST Tax Invoices
   const taxInvoices = await prisma.invoice.findMany({
     where: { invoiceType: "TAX_INVOICE" },
   });
   let updatedTermsCount = 0;
+  let backfilledPiCount = 0;
   for (const inv of taxInvoices) {
+    const patch = {};
+    if (!inv.originalProformaNumber && inv.notes) {
+      const m = inv.notes.match(/Converted from Proforma Invoice (GARVIX\/PI\/[0-9-]+\/\d+)/);
+      if (m) {
+        patch.originalProformaNumber = m[1];
+        backfilledPiCount += 1;
+      }
+    }
     if (!inv.terms || !inv.terms.trim() || hasQuotationOnlyWording(inv.terms)) {
       const isPaid = inv.paymentStatus === "PAID" || inv.balanceDue <= 0.01;
-      await prisma.invoice.update({
-        where: { id: inv.id },
-        data: {
-          terms: isPaid ? PAID_TAX_INVOICE_TERMS : STANDARD_TAX_INVOICE_TERMS,
-        },
-      });
+      patch.terms = isPaid ? PAID_TAX_INVOICE_TERMS : STANDARD_TAX_INVOICE_TERMS;
       updatedTermsCount += 1;
       console.log(
         `[Terms] Updated ${inv.invoiceNumber} -> ${isPaid ? "Paid Tax Invoice Terms" : "Standard Tax Invoice Terms"}`
       );
     }
+    if (Object.keys(patch).length > 0) {
+      await prisma.invoice.update({
+        where: { id: inv.id },
+        data: patch,
+      });
+    }
+  }
+  if (backfilledPiCount > 0) {
+    console.log(`[PI History] Backfilled originalProformaNumber on ${backfilledPiCount} converted Tax Invoice(s).`);
   }
   if (updatedTermsCount === 0) {
     console.log("[Terms] All Tax Invoices already have clean Tax Invoice terms.");

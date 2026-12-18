@@ -128,6 +128,8 @@ export async function POST(request: Request) {
       data: {
         invoiceType: "TAX_INVOICE",
         invoiceNumber: newInvoiceNumber,
+        originalProformaNumber:
+          existing.originalProformaNumber || existing.invoiceNumber,
         invoiceDate: issueDate,
         upiQrString: upiUri,
         notes: updatedNotes,

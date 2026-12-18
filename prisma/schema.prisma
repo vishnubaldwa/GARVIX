@@ -170,9 +170,10 @@ model ChallanItem {
 }
 
 model Invoice {
-  id                String            @id @default(cuid())
-  invoiceNumber     String            @unique
-  token             String            @unique @default(uuid())
+  id                     String            @id @default(cuid())
+  invoiceNumber          String            @unique
+  originalProformaNumber String?
+  token                  String            @unique @default(uuid())
   invoiceType       String            @default("TAX_INVOICE") // TAX_INVOICE, PROFORMA_INVOICE
   customerId        String
   customer          Customer          @relation(fields: [customerId], references: [id])

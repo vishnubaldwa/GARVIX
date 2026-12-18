@@ -46,17 +46,43 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Customer not found." }, { status: 404 });
     }
 
-    // Safe sequence number generation (never collides after deletions)
+    // Safe sequence number generation (never collides after deletions OR PI -> Tax conversions)
+    const now = new Date();
+    const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+    const fyStart = ist.getUTCMonth() + 1 >= 4 ? ist.getUTCFullYear() : ist.getUTCFullYear() - 1;
+    const fyShort = `${String(fyStart % 100).padStart(2, "0")}-${String((fyStart + 1) % 100).padStart(2, "0")}`;
+
     const isProforma = invoiceType === "PROFORMA_INVOICE";
-    const prefix = isProforma ? "GARVIX/PI/26-27/" : "GARVIX/26-27/";
+    const prefix = isProforma ? `GARVIX/PI/${fyShort}/` : `GARVIX/${fyShort}/`;
     const existingInvoices = await prisma.invoice.findMany({
-      where: { invoiceNumber: { startsWith: prefix } },
-      select: { invoiceNumber: true },
+      where: isProforma
+        ? {
+            OR: [
+              { invoiceNumber: { startsWith: prefix } },
+              { originalProformaNumber: { startsWith: prefix } },
+              { notes: { contains: prefix } },
+            ],
+          }
+        : { invoiceNumber: { startsWith: prefix } },
+      select: { invoiceNumber: true, originalProformaNumber: true, notes: true },
     });
     let maxSeq = 0;
-    for (const inv of existingInvoices) {
-      const n = parseInt(inv.invoiceNumber.slice(prefix.length), 10);
+    const extractSeq = (num?: string | null) => {
+      if (!num || !num.startsWith(prefix)) return;
+      const n = parseInt(num.slice(prefix.length), 10);
       if (!Number.isNaN(n) && n > maxSeq) maxSeq = n;
+    };
+    const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const notesRegex = new RegExp(`${escapedPrefix}(\\d+)`, "g");
+    for (const inv of existingInvoices) {
+      extractSeq(inv.invoiceNumber);
+      extractSeq(inv.originalProformaNumber);
+      if (isProforma && inv.notes) {
+        for (const m of inv.notes.matchAll(notesRegex)) {
+          const n = parseInt(m[1], 10);
+          if (!Number.isNaN(n) && n > maxSeq) maxSeq = n;
+        }
+      }
     }
     const nextSeq = String(maxSeq + 1).padStart(3, "0");
     const invoiceNumber = `${prefix}${nextSeq}`;
