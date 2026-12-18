@@ -162,6 +162,88 @@ async function main() {
     console.log("[Terms] All Tax Invoices already have clean Tax Invoice terms.");
   }
 
+  // 4. Safely renumber any UNPAID Proforma Invoice whose PI number clashes with an
+  //    already-converted Tax Invoice's originalProformaNumber (e.g. PI/26-27/001 -> PI/26-27/002),
+  //    and fix mismatched Mobile App Store terms on Software Modification PIs.
+  const SOFTWARE_MOD_PROFORMA_TERMS = `1. Payment Terms: 100% payable within 7 days of Proforma Invoice issue via UPI, NEFT/IMPS/RTGS, or online payment link. Official GST Tax Invoice will be issued upon payment receipt.
+2. Taxes & Reverse Charge: GST @ 18% charged as applicable. Tax payable under Reverse Charge Mechanism (RCM): No. Proforma Invoice is not valid for claiming GST ITC.
+3. Scope of Modification: Strictly covers the listed software / module modification work. Additional changes or new modules shall be billed separately.
+4. Support Window: 15 days complimentary bug-fixing support strictly limited to the newly modified module/feature.
+5. Jurisdiction: All disputes are subject to the exclusive jurisdiction of the courts of Gurugram, Haryana, India.`;
+
+  const usedPiNumbers = new Set();
+  const allConverted = await prisma.invoice.findMany({
+    where: { originalProformaNumber: { not: null } },
+    select: { originalProformaNumber: true },
+  });
+  for (const row of allConverted) {
+    if (row.originalProformaNumber) usedPiNumbers.add(row.originalProformaNumber);
+  }
+
+  const allProformas = await prisma.invoice.findMany({
+    where: { invoiceType: "PROFORMA_INVOICE" },
+    include: { items: true },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const existingInvoiceNumbers = new Set(
+    (await prisma.invoice.findMany({ select: { invoiceNumber: true } })).map(
+      (r) => r.invoiceNumber
+    )
+  );
+
+  for (const pi of allProformas) {
+    const patch = {};
+
+    // Renumber clashing unpaid PI (e.g. GARVIX/PI/26-27/001 when 001 was already converted)
+    if (pi.amountPaid <= 0 && usedPiNumbers.has(pi.invoiceNumber)) {
+      const m = pi.invoiceNumber.match(/^(GARVIX\/PI\/[0-9-]+\/)(\d+)$/);
+      if (m) {
+        const prefix = m[1];
+        let seq = parseInt(m[2], 10);
+        let candidate = "";
+        do {
+          seq += 1;
+          candidate = `${prefix}${String(seq).padStart(3, "0")}`;
+        } while (existingInvoiceNumbers.has(candidate) || usedPiNumbers.has(candidate));
+
+        patch.invoiceNumber = candidate;
+        if (pi.upiQrString) {
+          const oldRef = pi.invoiceNumber.replace(/[^a-zA-Z0-9]/g, "");
+          const newRef = candidate.replace(/[^a-zA-Z0-9]/g, "");
+          patch.upiQrString = pi.upiQrString
+            .replace(oldRef, newRef)
+            .replace(encodeURIComponent(`Invoice ${pi.invoiceNumber}`), encodeURIComponent(`Invoice ${candidate}`))
+            .replace(`Invoice ${pi.invoiceNumber}`, `Invoice ${candidate}`);
+        }
+        existingInvoiceNumbers.add(candidate);
+        usedPiNumbers.add(candidate);
+        console.log(`[PI Renumber] Renamed clashing unpaid ${pi.invoiceNumber} -> ${candidate}`);
+      }
+    }
+
+    // If an unpaid Software Modification PI accidentally has Mobile App Store (APK/Keystore) terms, clean them
+    const isSoftwareAuditMod =
+      pi.amountPaid <= 0 &&
+      pi.items.length > 0 &&
+      pi.items.every((it) => !/mobile|android|ios|apk|app store/i.test(it.description)) &&
+      /APK\/AAB\/iOS|Keystore|Play \/ App Store/i.test(pi.terms || "");
+
+    if (isSoftwareAuditMod) {
+      patch.terms = SOFTWARE_MOD_PROFORMA_TERMS;
+      console.log(
+        `[PI Terms] Replaced mismatched Mobile App terms on ${patch.invoiceNumber || pi.invoiceNumber} with clean Software Modification Proforma terms.`
+      );
+    }
+
+    if (Object.keys(patch).length > 0) {
+      await prisma.invoice.update({
+        where: { id: pi.id },
+        data: patch,
+      });
+    }
+  }
+
   console.log("[GARVIX Compliance Repair] Completed successfully.");
 }
 

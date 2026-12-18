@@ -104,6 +104,7 @@ export default async function ClientQuotationPage({ params }: Props) {
               </p>
               <p className="text-xs print:text-[10px] text-slate-400 print:text-slate-800 font-mono font-medium">
                 GSTIN: {company.gstin} &bull; State: {company.state} ({company.stateCode})
+                {company.cin ? ` • CIN: ${company.cin}` : ""}
               </p>
             </div>
 
@@ -115,12 +116,17 @@ export default async function ClientQuotationPage({ params }: Props) {
                 {quotation.quoteNumber}
               </p>
               <p className="text-xs print:text-[10.5px] text-slate-400 print:text-slate-700">
-                Date: {new Date(quotation.createdAt).toLocaleDateString("en-IN")}
+                Date:{" "}
+                {new Date(quotation.createdAt).toLocaleDateString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                })}
               </p>
               <p className="text-xs print:text-[10.5px] text-slate-400 print:text-slate-700">
                 Valid Until:{" "}
                 {quotation.validUntil
-                  ? new Date(quotation.validUntil).toLocaleDateString("en-IN")
+                  ? new Date(quotation.validUntil).toLocaleDateString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                    })
                   : "15 Days from Date"}
               </p>
             </div>

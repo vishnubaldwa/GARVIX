@@ -3,6 +3,7 @@ import { formatINR } from "@/lib/gst";
 import { getSession } from "@/lib/auth";
 import { hasPermission, isFullAdminRole } from "@/lib/permissions";
 import { getCompanySettings } from "@/lib/settings";
+import { getTermsTemplates } from "@/lib/terms-templates";
 import { ClientCreateModal } from "@/components/admin/ClientCreateModal";
 import {
   ClientsHubView,
@@ -27,7 +28,7 @@ export default async function AdminClientsPage({
       ? rawTab
       : undefined;
 
-  const [session, company, customers] = await Promise.all([
+  const [session, company, customers, termsTemplates] = await Promise.all([
     getSession(),
     getCompanySettings(),
     prisma.customer.findMany({
@@ -38,11 +39,17 @@ export default async function AdminClientsPage({
           include: { items: true },
         },
         invoices: {
-          orderBy: { createdAt: "desc" },
-          include: { items: true },
+          orderBy: [{ invoiceDate: "desc" }, { createdAt: "desc" }],
+          include: {
+            items: true,
+            payments: {
+              orderBy: { createdAt: "asc" },
+            },
+          },
         },
       },
     }),
+    getTermsTemplates(),
   ]);
 
   const isSuperAdmin = isFullAdminRole(session?.role);
@@ -93,6 +100,7 @@ export default async function AdminClientsPage({
     invoices: c.invoices.map((inv) => ({
       id: inv.id,
       invoiceNumber: inv.invoiceNumber,
+      originalProformaNumber: inv.originalProformaNumber || null,
       token: inv.token,
       invoiceType: inv.invoiceType,
       invoiceDate: inv.invoiceDate.toISOString(),
@@ -103,6 +111,7 @@ export default async function AdminClientsPage({
       balanceDue: inv.balanceDue,
       paymentStatus: inv.paymentStatus,
       allowCardPayment: inv.allowCardPayment,
+      terms: inv.terms || null,
       items: inv.items.map((it) => ({
         id: it.id,
         productId: it.productId,
@@ -111,6 +120,13 @@ export default async function AdminClientsPage({
         quantity: it.quantity,
         unitPrice: it.unitPrice,
         totalAmount: it.totalAmount,
+      })),
+      payments: inv.payments.map((p) => ({
+        id: p.id,
+        paymentDate: p.paymentDate.toISOString(),
+        amount: p.amount,
+        paymentMode: p.paymentMode,
+        referenceNumber: p.referenceNumber || null,
       })),
     })),
   }));
@@ -181,6 +197,11 @@ export default async function AdminClientsPage({
         canManageInvoices={canManageInvoices}
         initialOpenClientId={initialOpenClientId}
         initialOpenTab={initialOpenTab}
+        termsTemplates={termsTemplates.map((t) => ({
+          id: t.id,
+          title: t.title,
+          content: t.content,
+        }))}
       />
     </div>
   );

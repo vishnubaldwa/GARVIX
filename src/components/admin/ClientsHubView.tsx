@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Building2,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   CornerDownRight,
@@ -19,7 +20,7 @@ import {
   User,
   Wallet,
 } from "lucide-react";
-import { formatINR } from "@/lib/gst";
+import { formatINR, normalizeHsnSac } from "@/lib/gst";
 import { CopyPortalLinkButton } from "@/components/admin/CopyPortalLinkButton";
 import { RecordPaymentModal } from "@/components/admin/RecordPaymentModal";
 import { WhatsAppShareButton } from "@/components/admin/WhatsAppShareButton";
@@ -28,6 +29,10 @@ import { ConvertProformaButton } from "@/components/admin/ConvertProformaButton"
 import { ToggleCardPaymentButton } from "@/components/admin/ToggleCardPaymentButton";
 import { ConvertQuotationButton } from "@/components/admin/ConvertQuotationButton";
 import { QuotationReviseModal } from "@/components/admin/QuotationReviseModal";
+import {
+  EditInvoiceModal,
+  type TermsTemplateOption,
+} from "@/components/admin/EditInvoiceModal";
 
 export interface ClientLineItemDto {
   id: string;
@@ -52,9 +57,18 @@ export interface ClientQuotationDto {
   items: ClientLineItemDto[];
 }
 
+export interface ClientPaymentDto {
+  id: string;
+  paymentDate: string;
+  amount: number;
+  paymentMode: string;
+  referenceNumber: string | null;
+}
+
 export interface ClientInvoiceDto {
   id: string;
   invoiceNumber: string;
+  originalProformaNumber?: string | null;
   token: string;
   invoiceType: string;
   invoiceDate: string;
@@ -65,7 +79,9 @@ export interface ClientInvoiceDto {
   balanceDue: number;
   paymentStatus: string;
   allowCardPayment: boolean;
+  terms?: string | null;
   items: ClientLineItemDto[];
+  payments?: ClientPaymentDto[];
 }
 
 export interface ClientHubRecord {
@@ -92,6 +108,19 @@ function formatShortDate(iso: string): string {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+}
+
+function dedupeClientPayments(payments: ClientPaymentDto[]): ClientPaymentDto[] {
+  const seen = new Set<string>();
+  return payments.filter((p) => {
+    const ref = (p.referenceNumber || "").trim();
+    if (!ref) return true;
+    const key = `${p.paymentMode}|${ref}|${Math.round(p.amount * 100)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
 }
 
@@ -102,6 +131,7 @@ export function ClientsHubView({
   canManageInvoices,
   initialOpenClientId,
   initialOpenTab,
+  termsTemplates = [],
 }: {
   clients: ClientHubRecord[];
   companyName: string;
@@ -109,8 +139,10 @@ export function ClientsHubView({
   canManageInvoices: boolean;
   initialOpenClientId?: string;
   initialOpenTab?: ClientTabKey;
+  termsTemplates?: TermsTemplateOption[];
 }) {
   const [search, setSearch] = useState("");
+  const [expandedInvoiceIds, setExpandedInvoiceIds] = useState<Record<string, boolean>>({});
   const [openTabs, setOpenTabs] = useState<Record<string, ClientTabKey | null>>(
     () =>
       initialOpenClientId && initialOpenTab
@@ -474,7 +506,7 @@ export function ClientsHubView({
                         </h3>
                         {activeTab === "PENDING" && (
                           <p className="text-[11px] text-slate-600 mt-0.5 font-mono">
-                            Total Billed: <b>{formatINR(totalBilled)}</b> &bull; Paid:{" "}
+                            Total (Tax + PI): <b>{formatINR(totalBilled)}</b> &bull; Paid:{" "}
                             <b className="text-emerald-700">{formatINR(totalPaid)}</b>{" "}
                             &bull; PI Pending:{" "}
                             <b className="text-amber-800">{formatINR(piPendingValue)}</b>{" "}
@@ -702,9 +734,16 @@ export function ClientsHubView({
                             const isProforma =
                               inv.invoiceType === "PROFORMA_INVOICE";
                             const isPaid = inv.paymentStatus === "PAID";
-                            const visibleItems = inv.items.slice(0, 3);
-                            const extraItems =
-                              inv.items.length - visibleItems.length;
+                            const isExpanded = Boolean(expandedInvoiceIds[inv.id]);
+                            const visibleItems = isExpanded
+                              ? inv.items
+                              : inv.items.slice(0, 3);
+                            const extraItems = inv.items.length - 3;
+                            const cleanPayments = dedupeClientPayments(
+                              inv.payments || []
+                            );
+                            const latestPayment =
+                              cleanPayments[cleanPayments.length - 1];
 
                             return (
                               <div
@@ -713,9 +752,14 @@ export function ClientsHubView({
                               >
                                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-mono text-sm font-extrabold text-blue-600">
+                                    <Link
+                                      href={`/portal/invoice/${inv.token}`}
+                                      target="_blank"
+                                      className="font-mono text-sm font-extrabold text-blue-600 hover:text-blue-800 hover:underline transition"
+                                      title={`Open ${inv.invoiceNumber} in Client Portal`}
+                                    >
                                       {inv.invoiceNumber}
-                                    </span>
+                                    </Link>
                                     <span
                                       className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase border ${
                                         isProforma
@@ -725,6 +769,18 @@ export function ClientsHubView({
                                     >
                                       {isProforma ? "Proforma (PI)" : "Tax Invoice"}
                                     </span>
+                                    {!isProforma && inv.originalProformaNumber && (
+                                      <span
+                                        className="rounded px-2 py-0.5 text-[10px] font-mono font-semibold bg-slate-100 text-slate-600 border border-slate-200"
+                                        title={`Converted from ${inv.originalProformaNumber}`}
+                                      >
+                                        From{" "}
+                                        {inv.originalProformaNumber.replace(
+                                          /^GARVIX\//,
+                                          ""
+                                        )}
+                                      </span>
+                                    )}
                                     <span
                                       className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase border ${
                                         isPaid
@@ -776,6 +832,9 @@ export function ClientsHubView({
                                             {it.description}
                                             {it.quantity !== 1 ? ` (×${it.quantity})` : ""}
                                           </span>
+                                          <span className="rounded bg-white border border-slate-200 px-1.5 text-[10px] font-mono text-slate-500 shrink-0">
+                                            {normalizeHsnSac(it.hsnCode, it.description)}
+                                          </span>
                                         </span>
                                         <span className="font-mono font-semibold text-slate-700 shrink-0">
                                           {formatINR(it.totalAmount)}
@@ -783,9 +842,28 @@ export function ClientsHubView({
                                       </div>
                                     ))}
                                     {extraItems > 0 && (
-                                      <p className="pl-4 text-[11px] font-semibold text-blue-600">
-                                        +{extraItems} more items
-                                      </p>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedInvoiceIds((prev) => ({
+                                            ...prev,
+                                            [inv.id]: !prev[inv.id],
+                                          }))
+                                        }
+                                        className="pl-4 inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800 hover:underline transition"
+                                      >
+                                        {isExpanded ? (
+                                          <>
+                                            <span>Show fewer items</span>
+                                            <ChevronUp className="h-3 w-3" />
+                                          </>
+                                        ) : (
+                                          <>
+                                            <span>+{extraItems} more items</span>
+                                            <ChevronDown className="h-3 w-3" />
+                                          </>
+                                        )}
+                                      </button>
                                     )}
                                   </div>
                                 )}
@@ -805,7 +883,50 @@ export function ClientsHubView({
                                     />
                                   )}
 
-                                  {canManageInvoices && <RecordPaymentModal invoice={inv} />}
+                                  {isPaid ? (
+                                    <span className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/80 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+                                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                                      <span>Settled</span>
+                                      {latestPayment && (
+                                        <span className="font-mono text-[10.5px] text-emerald-700">
+                                          &bull;{" "}
+                                          {latestPayment.paymentMode.replace(/_/g, " ")}
+                                          {latestPayment.referenceNumber
+                                            ? ` (${latestPayment.referenceNumber})`
+                                            : ""}
+                                          {" • "}
+                                          {formatShortDate(latestPayment.paymentDate)}
+                                        </span>
+                                      )}
+                                    </span>
+                                  ) : (
+                                    canManageInvoices && <RecordPaymentModal invoice={inv} />
+                                  )}
+
+                                  {canManageInvoices && inv.amountPaid <= 0 && (
+                                    <EditInvoiceModal
+                                      invoice={{
+                                        id: inv.id,
+                                        invoiceNumber: inv.invoiceNumber,
+                                        invoiceType: inv.invoiceType,
+                                        invoiceDate: inv.invoiceDate,
+                                        customerName: client.companyName,
+                                        customerStateCode: client.stateCode,
+                                        terms: inv.terms || null,
+                                        items: inv.items.map((it) => ({
+                                          productId: it.productId,
+                                          description: it.description,
+                                          hsnCode: normalizeHsnSac(
+                                            it.hsnCode,
+                                            it.description
+                                          ),
+                                          quantity: it.quantity,
+                                          unitPrice: it.unitPrice,
+                                        })),
+                                      }}
+                                      termsTemplates={termsTemplates}
+                                    />
+                                  )}
 
                                   <WhatsAppShareButton
                                     phone={client.phone}

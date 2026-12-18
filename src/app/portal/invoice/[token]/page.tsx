@@ -142,6 +142,11 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
             <span className="inline-block rounded-md border border-cyan-500/40 bg-cyan-950/40 print:border-blue-700 print:bg-blue-50 px-4 py-1 print:px-4 print:py-0.5 text-sm sm:text-base print:text-xs font-mono font-black tracking-[0.18em] uppercase text-cyan-300 print:text-blue-900">
               {isProforma ? "PROFORMA INVOICE" : "TAX INVOICE"}
             </span>
+            {isProforma && (
+              <p className="mt-1.5 print:mt-0.5 text-[10.5px] print:text-[9px] text-amber-300/90 print:text-slate-600 font-medium">
+                Proforma Invoice only — Not valid for claiming GST Input Tax Credit (ITC). Official GST Tax Invoice will be issued upon payment / confirmation.
+              </p>
+            )}
           </div>
 
           {/* Header */}
@@ -166,6 +171,7 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
               </p>
               <p className="text-xs print:text-[10px] text-slate-400 print:text-slate-800 font-mono font-medium">
                 GSTIN: {company.gstin} &bull; State: {company.state} ({company.stateCode})
+                {company.cin ? ` • CIN: ${company.cin}` : ""}
               </p>
             </div>
 
@@ -177,11 +183,17 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
                 {invoice.invoiceNumber}
               </p>
               <p className="text-xs print:text-[10.5px] text-slate-400 print:text-slate-700">
-                Date: {new Date(invoice.invoiceDate).toLocaleDateString("en-IN")}
+                Date:{" "}
+                {new Date(invoice.invoiceDate).toLocaleDateString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                })}
               </p>
               {invoice.dueDate && (
                 <p className="text-xs print:text-[10.5px] text-slate-400 print:text-slate-700">
-                  Due Date: {new Date(invoice.dueDate).toLocaleDateString("en-IN")}
+                  Due Date:{" "}
+                  {new Date(invoice.dueDate).toLocaleDateString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                  })}
                 </p>
               )}
             </div>
@@ -409,7 +421,9 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
                               {p.referenceNumber ? ` • ${p.referenceNumber}` : ""}
                             </span>
                             <span className="text-emerald-400 print:text-emerald-800 font-bold">
-                              {new Date(p.paymentDate).toLocaleDateString("en-IN")}
+                              {new Date(p.paymentDate).toLocaleDateString("en-IN", {
+                                timeZone: "Asia/Kolkata",
+                              })}
                             </span>
                           </div>
                         ))}
@@ -530,7 +544,7 @@ export default async function ClientInvoicePortalPage({ params }: Props) {
                 )}
 
                 <div className="flex justify-between border-t border-slate-700 print:border-slate-400 pt-2 print:pt-1.5 text-base print:text-sm font-bold text-white print:text-slate-900">
-                  <span>Invoice Total:</span>
+                  <span>{isProforma ? "Proforma Total:" : "Invoice Total:"}</span>
                   <span>{formatINR(invoice.totalAmount)}</span>
                 </div>
 
